@@ -100,12 +100,15 @@ export const Header: React.FC<HeaderProps> = ({
       }
     }
 
-    const json = exportProjectToJson(project);
-    await saveFileNativeOrBrowser(
-      `${project.name || 'idef0-project'}.json`,
-      new Blob([json], { type: 'application/json' }),
-      [{ name: 'JSON Project', extensions: ['json'] }]
-    );
+    try {
+      await saveFileNativeOrBrowser(
+        `${project.name || 'idef0-project'}.json`,
+        new Blob([exportProjectToJson(project)], { type: 'application/json' }),
+        [{ name: 'JSON Project', extensions: ['json'] }]
+      );
+    } catch (error) {
+      alert(`Не удалось сохранить проект: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   const handleOpenFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
