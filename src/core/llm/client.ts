@@ -281,13 +281,14 @@ export async function generateAndVerifyFunctionInChat(
   totalTasks: number,
   history: ChatMessage[],
   signal?: AbortSignal,
-  maxRepairs = 3
+  maxRepairs = 3,
+  checkStructure: (code: string, task: BlockGenerationTask) => VerificationResult | Promise<VerificationResult> = validatePythonStructure
 ): Promise<{ code: string; verified: boolean; issues: string[]; repairAttempts: number }> {
   let code = await generateFunctionInChat(config, task, taskIndex, totalTasks, history, signal);
   let repairAttempts = 0;
 
   for (let attempt = 0; attempt <= maxRepairs; attempt++) {
-    const structCheck = validatePythonStructure(code, task);
+    const structCheck = await checkStructure(code, task);
     if (!structCheck.passed) {
       if (attempt === maxRepairs) {
         return { code, verified: false, issues: structCheck.issues, repairAttempts };

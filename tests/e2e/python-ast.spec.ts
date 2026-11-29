@@ -1,0 +1,43 @@
+import { expect, test } from '@playwright/test';
+
+test('checks Python AST before audit and after assembling main.py', async ({ page }) => {
+  const requests: string[] = [];
+  await page.addInitScript(() => {
+    localStorage.setItem('idef0_llm_config_v1', JSON.stringify({
+      apiUrl: window.location.origin + '/v1',
+    }));
+  });
+
+  let name: string | undefined;
+  await page.route('**/v1/chat/completions', async (route) => {
+    const { messages } = route.request().postDataJSON();
+    const prompt = messages.at(-1).content as string;
+    requests.push(prompt);
+    if (requests.length === 1) {
+      name = /def ([^\s(]+)\(/u.exec(prompt)?.[1];
+    }
+    const responses = [
+      `def ${name}()\n    return 1`,
+      `def ${name}():\n    # return\n    pass`,
+      `def ${name}():\n    import package_that_does_not_exist\n    return 1`,
+      '{"verdict":"PASS","issues":[]}',
+    ];
+
+    await route.fulfill({
+      json: { choices: [{ message: { content: responses[requests.length - 1] } }] },
+      headers: { 'access-control-allow-origin': '*' },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByTestId('btn-llm-magic').click();
+  await page.getByTestId('btn-start-generation').click();
+  await expect(page.getByTestId('llm-verified-badge')).toBeVisible({ timeout: 35_000 });
+  expect(requests).toHaveLength(4);
+  expect(requests[1]).toContain('Строка 1, столбец');
+  expect(requests[2]).toContain('отсутствует оператор return');
+  expect(requests[3]).toContain('Код на проверку');
+
+  await page.getByTestId('tab-mainpy').click();
+  await expect(page.getByRole('status')).toHaveText('AST-проверка прошла');
+});
