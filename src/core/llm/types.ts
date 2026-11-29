@@ -34,6 +34,7 @@ export interface BlockGenerationTask {
   status: TaskStatus;
   generatedCode?: string;
   error?: string;
+  astIssues?: string[];
   verificationStatus?: 'verified' | 'warning';
   verificationNotes?: string[];
   repairAttempts?: number;

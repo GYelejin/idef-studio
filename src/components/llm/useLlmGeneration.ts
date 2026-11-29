@@ -74,6 +74,7 @@ export function useLlmGeneration(project: Project) {
       status: 'pending',
       generatedCode: undefined,
       error: undefined,
+      astIssues: undefined,
       verificationStatus: undefined,
       verificationNotes: undefined,
       repairAttempts: undefined,
@@ -96,6 +97,7 @@ export function useLlmGeneration(project: Project) {
         setTasks([...updatedTasks]);
 
         try {
+          let astIssues: string[] | undefined;
           const result = await generateAndVerifyFunctionInChat(
             config,
             task,
@@ -104,14 +106,19 @@ export function useLlmGeneration(project: Project) {
             chatHistory,
             controller.signal,
             undefined,
-            (code, block) => checker.check({
-              code,
-              functionName: block.functionName,
-              childFunctionNames: block.isLeaf ? [] : block.childFunctionNames ?? [],
-            })
+            async (code, block) => {
+              const check = await checker.check({
+                code,
+                functionName: block.functionName,
+                childFunctionNames: block.isLeaf ? [] : block.childFunctionNames ?? [],
+              });
+              astIssues = check.issues;
+              return check;
+            }
           );
           task.status = 'completed';
           task.generatedCode = result.code;
+          task.astIssues = astIssues;
           task.verificationStatus = result.verified ? 'verified' : 'warning';
           task.verificationNotes = result.issues;
           task.repairAttempts = result.repairAttempts;

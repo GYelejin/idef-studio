@@ -33,6 +33,7 @@ test('checks Python AST before audit and after assembling main.py', async ({ pag
   await page.getByTestId('btn-llm-magic').click();
   await page.getByTestId('btn-start-generation').click();
   await expect(page.getByTestId('llm-verified-badge')).toBeVisible({ timeout: 35_000 });
+  await expect(page.getByTestId('llm-block-ast-status')).toHaveText('AST-проверка прошла');
   expect(requests).toHaveLength(4);
   expect(requests[1]).toContain('Строка 1, столбец');
   expect(requests[2]).toContain('отсутствует оператор return');

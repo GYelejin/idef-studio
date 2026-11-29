@@ -545,6 +545,18 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                         )}
                       </div>
 
+                      {selectedTask.astIssues && (
+                        <div
+                          role="status"
+                          data-testid="llm-block-ast-status"
+                          style={{ fontSize: '12px', color: selectedTask.astIssues.length ? '#b45309' : '#15803d' }}
+                        >
+                          {selectedTask.astIssues.length
+                            ? `AST-проверка выявила ошибки: ${selectedTask.astIssues.join(' · ')}`
+                            : 'AST-проверка прошла'}
+                        </div>
+                      )}
+
                       {/* Clean ICOM Summary */}
                       <div
                         style={{
@@ -667,6 +679,9 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Code2 size={16} style={{ color: '#4f46e5' }} />
                   <strong style={{ fontSize: '13px', color: '#1e293b' }}>main.py</strong>
+                  {mainPyCode && mainPyAst === null && !isGenerating && (
+                    <span role="status">AST-проверка файла не завершена</span>
+                  )}
                   {mainPyAst !== null && (
                     <span role="status">{mainPyAst ? `Ошибка разбора Python: ${mainPyAst}` : 'AST-проверка прошла'}</span>
                   )}
