@@ -2,7 +2,8 @@ import React from "react";
 import { ArrowRight, ChevronDown, ChevronRight, GitFork, GitMerge, Trash2 } from "lucide-react";
 import { store, EditorState } from "../../core/store";
 import { Block, ICOMRole, Side } from "../../types/idef0";
-import { getArrowParent } from "../../core/geometry";
+import { getArrowParent, getBlockCode } from "../../core/geometry";
+import { getDecompositionDiagramIds } from "../../core/store/decompositionOps";
 import AutoResizingTextarea from "./AutoResizingTextarea";
 
 interface BlockInspectorProps {
@@ -20,6 +21,16 @@ const BlockInspector: React.FC<BlockInspectorProps> = ({
 }) => {
   const diag = state.project.diagrams.find(d => d.id === state.activeDiagramId);
   if (!diag) return null;
+
+      const decompositionSize = getDecompositionDiagramIds(state.project, diag, block).size;
+      const removeDecomposition = () => {
+        const code = getBlockCode(diag.code, block.nodeNumber);
+        if (window.confirm(
+          `Удалить декомпозицию блока ${code} «${block.name.replace(/\s+/g, ' ').trim()}»?\n\n`
+          + `Будут удалены дочерние диаграммы, включая вложенные (всего: ${decompositionSize}). `
+          + 'Родительский блок и его стрелки сохранятся.'
+        )) store.removeDecomposition(block.id);
+      };
 
       const isTopLevelContextBlock =
         (diag.parentBlockId === null && (diag.code === 'A-0' || diag.code === 'A0') && diag.blocks.length === 1 && diag.blocks[0]?.id === block.id) ||
@@ -162,13 +173,24 @@ const BlockInspector: React.FC<BlockInspectorProps> = ({
             className="btn-tool"
             style={{ height: '34px', width: '100%', justifyContent: 'center' }}
             onClick={() => store.decomposeBlock(block.id)}
-            title="Декомпозировать блок на дочернюю диаграмму"
+            title={decompositionSize ? 'Открыть дочернюю диаграмму' : 'Декомпозировать блок на дочернюю диаграмму'}
             data-testid="btn-decompose-block"
           >
             <GitFork size={14} />
-            <span>Декомпозиция</span>
+            <span>{decompositionSize ? 'Открыть декомпозицию' : 'Декомпозиция'}</span>
           </button>
-  
+          {decompositionSize > 0 && (
+            <button
+              className="btn-tool"
+              style={{ height: '34px', width: '100%', justifyContent: 'center', color: '#b91c1c' }}
+              onClick={removeDecomposition}
+              data-testid="btn-remove-decomposition"
+            >
+              <Trash2 size={14} />
+              <span>Удалить декомпозицию…</span>
+            </button>
+          )}
+
           <div className="form-row">
             <div className="form-group">
               <label className="form-label">Позиция X</label>

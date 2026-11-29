@@ -302,6 +302,10 @@ export class EditorStore {
     return newId;
   }
 
+  public removeDecomposition(blockId: string): void {
+    if (DecompositionOps.removeDecomposition(this.state, blockId)) this.notifyProjectChange();
+  }
+
   public createDiagram(code: string, title: string, parentBlockId: string | null = null): Diagram {
     const diag = DecompositionOps.createDiagram(this.state, code, title, parentBlockId);
     this.notifyProjectChange();
