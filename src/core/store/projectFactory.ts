@@ -1,5 +1,7 @@
 import { Project } from '../../types/idef0';
 import { importProjectFromJson } from '../exporter';
+import { repairArrowBlockPorts } from '../geometry/blockPortRoutes';
+import { synchronizeJunctions } from '../geometry';
 import { STORAGE_KEY } from './types';
 
 export function createCleanProject(): Project {
@@ -33,13 +35,25 @@ export function createCleanProject(): Project {
   };
 }
 
+export function repairProjectBlockPorts(project: Project): void {
+  for (const diagram of project.diagrams) {
+    if (!Array.isArray(diagram.blocks) || !Array.isArray(diagram.arrows)) continue;
+    // Synchronize junctions only when a route moved.
+    const repaired = diagram.arrows.map(arrow => repairArrowBlockPorts(arrow, diagram.blocks));
+    if (repaired.includes(true)) synchronizeJunctions(diagram);
+  }
+}
+
 export function readProjectDraft(): { project: Project; hasUnsavedChanges: boolean } | undefined {
   try {
     const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (!saved) return;
     const draft = JSON.parse(saved);
     const { project } = importProjectFromJson(draft?.project ? JSON.stringify(draft.project) : saved);
-    if (project) return { project, hasUnsavedChanges: draft?.hasUnsavedChanges === true };
+    if (project) {
+      repairProjectBlockPorts(project);
+      return { project, hasUnsavedChanges: draft?.hasUnsavedChanges === true };
+    }
   } catch {
     // Storage may be unavailable, or the draft may be corrupted.
   }

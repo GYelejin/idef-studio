@@ -2,6 +2,7 @@ import { Project } from '../../types/idef0';
 import { autoLayoutIdef0 } from '../geometry';
 import { createExampleModel } from '../exampleModel';
 import { EditorState } from './types';
+import { repairProjectBlockPorts } from './projectFactory';
 import { HistoryOps } from './historyOps';
 
 export const ProjectOps = {
@@ -44,6 +45,7 @@ export const ProjectOps = {
   loadExample(state: EditorState): void {
     HistoryOps.pushHistory(state);
     const ex = createExampleModel();
+    repairProjectBlockPorts(ex);
     state.project = ex;
     state.activeDiagramId = ex.activeDiagramId || 'diag-a1';
     state.selectedObjectId = null;
@@ -69,6 +71,7 @@ export const ProjectOps = {
     }
 
     HistoryOps.pushHistory(state);
+    repairProjectBlockPorts(proj);
     state.project = proj;
     state.activeDiagramId = proj.activeDiagramId || proj.diagrams[0]?.id || 'diag-a0';
     state.selectedObjectId = null;

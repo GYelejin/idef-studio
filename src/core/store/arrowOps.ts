@@ -10,6 +10,8 @@ import {
   synchronizeJunctions,
 } from "../geometry";
 
+import { repairArrowBlockPorts } from "../geometry/blockPortRoutes";
+
 function getActiveDiagram(state: EditorState): Diagram | undefined {
   return state.project.diagrams.find((d) => d.id === state.activeDiagramId);
 }
@@ -81,6 +83,7 @@ export const ArrowOps = {
       newArrow.labelPos = clampLabelToCanvas(newArrow.labelPos, newArrow.label);
     }
 
+    repairArrowBlockPorts(newArrow, diag.blocks);
     HistoryOps.pushHistory(state);
     diag.arrows.push(newArrow);
         state.selectedObjectId = newArrow.id;
@@ -93,7 +96,7 @@ export const ArrowOps = {
     const diag = getActiveDiagram(state);
     if (!diag) return false;
     const arrow = diag.arrows.find(a => a.id === arrowId);
-    if (!arrow) return false;
+    if (!arrow || (arrow.target.type === 'block' && newRole === 'output')) return false;
 
     if (saveHistory) {
       HistoryOps.pushHistory(state);

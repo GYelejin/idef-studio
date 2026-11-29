@@ -31,6 +31,7 @@ describe('ТЕСТ №47: Неортогональный маршрут LINT-04'
       points: [{ x: 30, y: 100 }, { x: 400, y: 365 }],
       pinned: true,
     })!;
+    a.points = [{ x: 30, y: 100 }, { x: 400, y: 365 }];
     const res = runIDEF0Linter(store.state.project, diag.id);
     const hasNonOrtho = res.some(i => i.ruleId === 'FR-LINT-03');
     expect(hasNonOrtho).toBe(true);

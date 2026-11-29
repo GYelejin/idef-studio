@@ -25,19 +25,19 @@ describe('ТЕСТ №437: 3-точечное слияние сверху JUNC-2
 
     const trunk = store.createArrow({
       label: 'Ствол',
-      source: { type: 'block', id: b1.id, side: 'right', point: { x: 310, y: 300 } },
+      source: { type: 'block', id: b1.id, side: 'right', point: { x: 310, y: 210 } },
       target: { type: 'block', id: b2.id, side: 'left', point: { x: 700, y: 550 } },
-      role: 'output', points: [{ x: 310, y: 300 }, { x: 500, y: 300 }, { x: 500, y: 550 }, { x: 700, y: 550 }], pinned: true,
+      role: 'output', points: [{ x: 310, y: 210 }, { x: 500, y: 210 }, { x: 500, y: 550 }, { x: 700, y: 550 }], pinned: true,
     })!;
 
-    const junc = store.createJunction('merge', { x: 500, y: 300 }, trunk.id);
+    const junc = store.createJunction('merge', { x: 500, y: 210 }, trunk.id);
     const merge: Arrow = {
       id: 'merge-arrow-1',
       label: 'Слияние',
       source: { type: 'border', side: 'top', point: { x: 500, y: 40 } },
-      target: { type: 'junction', id: junc.id, point: { x: 500, y: 300 } },
+      target: { type: 'junction', id: junc.id, point: { x: 500, y: 210 } },
       role: 'control',
-      points: [{ x: 500, y: 40 }, { x: 500, y: 300 }, { x: 500, y: 300 }],
+      points: [{ x: 500, y: 40 }, { x: 500, y: 210 }, { x: 500, y: 210 }],
       pinned: true,
     };
     diag.arrows.push(merge);

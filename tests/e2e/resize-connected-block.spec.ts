@@ -44,3 +44,46 @@ test('keeps connected arrows orthogonal after resizing block A2', async ({ page 
   expect(dragged.block.height).toBeGreaterThan(after.block.height);
   expect(dragged.diagonal).toEqual([]);
 });
+
+test('keeps IDEF0 connections on their designated faces after moving A1', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('btn-example').click();
+  await page.getByTestId('tree-node-A1').click();
+  await page.getByTestId('input-block-x').fill('410');
+  await page.getByTestId('input-block-y').fill('120');
+
+  const invalid = await page.evaluate(() => {
+    const { project, activeDiagramId } = (window as Window & { store: { getState(): EditorState } }).store.getState();
+    const { arrows, blocks } = project.diagrams.find(diagram => diagram.id === activeDiagramId)!;
+    const moved = blocks.find(block => block.id === 'block-choice')!;
+    if (moved.x !== 410 || moved.y !== 120) return ['A1 was not moved'];
+    const roles = { input: 'left', control: 'top', mechanism: 'bottom', output: 'right' };
+    const errors: string[] = [];
+    for (const arrow of arrows) {
+      for (const end of ['source', 'target'] as const) {
+        const endpoint = arrow[end];
+        if (endpoint.type !== 'block') continue;
+        const block = blocks.find(block => block.id === endpoint.id)!;
+        const points = end === 'source' ? arrow.points : [...arrow.points].reverse();
+        const [port, next] = points;
+        const side = end === 'source' ? 'right' : roles[arrow.role];
+        const correct = side === 'right' ? end === 'source' && port.x === block.x + block.width && next.x > port.x && next.y === port.y
+          : side === 'left' ? port.x === block.x && next.x < port.x && next.y === port.y
+          : side === 'top' ? port.y === block.y && next.y < port.y && next.x === port.x
+          : port.y === block.y + block.height && next.y > port.y && next.x === port.x;
+        const crossesBlock = points.slice(1).some((point, i) => {
+          const previous = points[i];
+          if (point.x === previous.x) {
+            return point.x > block.x && point.x < block.x + block.width
+              && Math.max(point.y, previous.y) > block.y && Math.min(point.y, previous.y) < block.y + block.height;
+          }
+          return point.y > block.y && point.y < block.y + block.height
+            && Math.max(point.x, previous.x) > block.x && Math.min(point.x, previous.x) < block.x + block.width;
+        });
+        if (!correct || endpoint.side !== side || crossesBlock) errors.push(`${arrow.id}/${end}`);
+      }
+    }
+    return errors;
+  });
+  expect(invalid).toEqual([]);
+});
