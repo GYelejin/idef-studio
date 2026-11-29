@@ -77,6 +77,26 @@ function routeBetweenGates(start: Point, end: Point, blocks: Block[]): Point[] |
   }
 }
 
+/** Returns a preview only when a route can reach both ends without crossing a block. */
+export function buildBlockPortPreview(source: ArrowEndpoint, target: ArrowEndpoint, blocks: Block[]): Point[] | undefined {
+  const sourceBlock = source.type === 'block' ? blocks.find(block => block.id === source.id) : undefined;
+  const targetBlock = target.type === 'block' ? blocks.find(block => block.id === target.id) : undefined;
+  const start = gate(source, sourceBlock, clearance);
+  const end = gate(target, targetBlock, clearance);
+  if (blocks.some(block => crossesBlock(source.point, start, block) || crossesBlock(end, target.point, block))) return;
+
+  const middle = routeBetweenGates(start, end, blocks);
+  if (!middle) return;
+  const points = simplifyCollinear([source.point, ...middle, target.point]
+    .filter((point, index, all) => index === 0 || !samePoint(point, all[index - 1])));
+  // Reject backtracking where the grid route joins a port stub.
+  if (points.some((point, i) => i >= 2 && (
+    (point.x === points[i - 1].x && point.x === points[i - 2].x)
+    || (point.y === points[i - 1].y && point.y === points[i - 2].y)
+  ))) return;
+  return points;
+}
+
 /** Repairs a route only when a block port is on the wrong face or the path approaches from inside a block. */
 export function repairArrowBlockPorts(arrow: Arrow, blocks: Block[]): boolean {
   const sourceBlock = arrow.source.type === 'block' ? blocks.find(block => block.id === arrow.source.id) : undefined;

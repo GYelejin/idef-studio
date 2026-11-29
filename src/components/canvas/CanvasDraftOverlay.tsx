@@ -3,6 +3,8 @@ import { Diagram, Side, ArrowEndpoint } from '../../types/idef0';
 import { DragState } from './types';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, buildOrthogonalRoute, pointInRect, pointsToSvgPath } from '../../core/geometry';
 
+import { buildBlockPortPreview } from '../../core/geometry/blockPortRoutes';
+
 interface CanvasDraftOverlayProps {
   dragState: DragState | null;
   diag: Diagram;
@@ -154,53 +156,24 @@ const CanvasDraftOverlay: React.FC<CanvasDraftOverlayProps> = ({
       {dragState?.type === 'endpoint_drag' && dragState.arrowId && dragState.currentPoint && (() => {
         const arrow = diag.arrows.find((a) => a.id === dragState.arrowId);
         if (!arrow || !arrow.points) return null;
-        const targetPt = dragState.currentSnap?.point || dragState.currentPoint;
-
-        let sourceEndpoint: ArrowEndpoint;
-        let targetEndpoint: ArrowEndpoint;
-
-        if (dragState.endType === 'target') {
-          sourceEndpoint = arrow.source;
-          targetEndpoint = dragState.currentSnap
-            ? {
-                type: dragState.currentSnap.type,
-                id: dragState.currentSnap.id,
-                side: dragState.currentSnap.side,
-                point: dragState.currentSnap.point,
-              }
-            : {
-                type: 'border',
-                side: 'right',
-                point: targetPt,
-              };
-        } else {
-          sourceEndpoint = dragState.currentSnap
-            ? {
-                type: dragState.currentSnap.type,
-                id: dragState.currentSnap.id,
-                side: dragState.currentSnap.side,
-                point: dragState.currentSnap.point,
-              }
-            : {
-                type: 'border',
-                side: 'left',
-                point: targetPt,
-              };
-          targetEndpoint = arrow.target;
-        }
-
-        const previewPoints = buildOrthogonalRoute(sourceEndpoint, targetEndpoint, previewObstacles);
+        const snap = dragState.currentSnap;
+        const targetPt = snap?.point ?? dragState.currentPoint;
+        const previewPoints = snap && (dragState.endType === 'target'
+          ? buildBlockPortPreview(arrow.source, snap, diag.blocks)
+          : buildBlockPortPreview(snap, arrow.target, diag.blocks));
 
         return (
           <g id="draft-endpoint-layer" pointerEvents="none">
-            <path
-              d={pointsToSvgPath(previewPoints, false)}
-              fill="none"
-              stroke="var(--accent-primary, #2563eb)"
-              strokeWidth="2"
-              strokeDasharray="4 4"
-              markerEnd="url(#arrow)"
-            />
+            {previewPoints && (
+              <path
+                d={pointsToSvgPath(previewPoints, false)}
+                fill="none"
+                stroke="var(--accent-primary, #2563eb)"
+                strokeWidth="2"
+                strokeDasharray="4 4"
+                markerEnd="url(#arrowhead-selected)"
+              />
+            )}
             <circle
               cx={targetPt.x}
               cy={targetPt.y}
