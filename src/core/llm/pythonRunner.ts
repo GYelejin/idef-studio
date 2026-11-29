@@ -25,6 +25,7 @@ const runtimeFiles = [
 ];
 
 // No allow-same-origin: the execution context cannot read editor storage or IPC.
+// The desktop CSP in tauri.conf.json pins the inline bootstrap by its SHA-256 hash.
 const sandboxDocument = `<!doctype html>
 <meta http-equiv="Content-Security-Policy"
   content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob:">

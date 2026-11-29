@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*"
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-9y8r4AX9R1cJ8gr9gfBx81OKCYRCeoHR4PhpO59Q45U='; worker-src 'self' blob:; connect-src 'self' blob: https: http://localhost:* http://127.0.0.1:*"
     }
   },
   "bundle": {
