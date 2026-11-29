@@ -6,7 +6,7 @@ export type PythonArguments = unknown[] | Record<string, unknown>;
 
 export type PythonRunRequest = { code: string } & (
   | { functionName: string; args: PythonArguments }
-  | { stdin: string }
+  | { stdin: string; interactive?: boolean }
 );
 
 export interface PythonRunResult {
@@ -37,6 +37,7 @@ addEventListener('message', (event) => {
   try {
     const worker = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
     worker.onmessage = ({ data }) => port.postMessage(data);
+    port.onmessage = ({ data }) => worker.postMessage({ answer: data.answer });
     worker.onerror = ({ message }) => fail(message);
     worker.postMessage(request);
   } catch (error) {
@@ -45,42 +46,83 @@ addEventListener('message', (event) => {
 }, { once: true });
 </script>`;
 
+export function supportsInteractivePython(): boolean {
+  return 'Suspending' in WebAssembly && 'promising' in WebAssembly;
+}
+
+interface PythonInput { input: string; stdout: string; stderr: string }
+type PythonRunMessage = (PythonRunResult & { completed?: true }) | { started: true } | PythonInput;
+
 export async function runPython(
   request: PythonRunRequest,
   signal: AbortSignal,
   onStarted: () => void,
+  onInput?: (input: PythonInput, reply: (answer: string) => void) => void,
 ): Promise<PythonRunResult> {
-  const runSignal = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
+  const timeoutMs = 20_000;
+  const startedAt = performance.now();
+  const loadSignal = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
   const indexURL = new URL('./pyodide/', document.baseURI);
   const assets = Object.fromEntries(await Promise.all(runtimeFiles.map(async (file) => {
-    const response = await fetch(new URL(file, indexURL), { signal: runSignal });
+    const response = await fetch(new URL(file, indexURL), { signal: loadSignal });
     if (!response.ok) throw new Error(`Не удалось загрузить среду Python (HTTP ${response.status})`);
     return [file, await response.blob()];
   })));
 
   return new Promise((resolve, reject) => {
-    runSignal.throwIfAborted();
+    loadSignal.throwIfAborted();
     const frame = document.createElement('iframe');
     const channel = new MessageChannel();
+    let remaining = timeoutMs - (performance.now() - startedAt);
+    let resumedAt = performance.now();
+    let timer: ReturnType<typeof setTimeout>;
+    let waiting = false;
+    const resumeTimer = () => {
+      resumedAt = performance.now();
+      timer = setTimeout(() => {
+        cleanup();
+        reject(new DOMException('Python timed out', 'TimeoutError'));
+      }, remaining);
+    };
     const cleanup = () => {
-      runSignal.removeEventListener('abort', abort);
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
       channel.port1.close();
       channel.port2.close();
       frame.remove();
     };
     const abort = () => {
       cleanup();
-      reject(runSignal.reason);
+      reject(signal.reason);
     };
 
-    runSignal.addEventListener('abort', abort, { once: true });
-    channel.port1.onmessage = ({ data }: MessageEvent<(PythonRunResult & { completed?: true }) | { started: true }>) => {
+    signal.addEventListener('abort', abort, { once: true });
+    resumeTimer();
+    channel.port1.onmessage = ({ data }: MessageEvent<PythonRunMessage>) => {
       if (data && typeof data === 'object' && 'started' in data) {
         onStarted();
         return;
       }
+      if (onInput && data && typeof data === 'object' && 'input' in data) {
+        if (waiting || typeof data.input !== 'string'
+          || typeof data.stdout !== 'string' || typeof data.stderr !== 'string') return;
+        waiting = true;
+        clearTimeout(timer);
+        remaining -= performance.now() - resumedAt;
+        onInput({
+          input: data.input.slice(0, 4096),
+          stdout: data.stdout.slice(0, 16_384),
+          stderr: data.stderr.slice(0, 16_384),
+        }, (answer) => {
+          if (!waiting || signal.aborted) return;
+          waiting = false;
+          resumeTimer();
+          channel.port1.postMessage({ answer });
+        });
+        return;
+      }
       cleanup();
-      if (!data || typeof data.stdout !== 'string' || typeof data.stderr !== 'string'
+      if (!data || typeof data !== 'object' || 'input' in data || typeof data.stdout !== 'string' || typeof data.stderr !== 'string'
         || (data.completed !== true && typeof data.error !== 'string')) {
         reject(new Error('Некорректный ответ среды Python.'));
         return;

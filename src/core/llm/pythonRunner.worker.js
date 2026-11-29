@@ -1,7 +1,18 @@
 /* global self, URL, Response, importScripts */
 
 // This classic worker runs inside an iframe with an opaque origin and a network-blocking CSP.
-self.onmessage = async ({ data: { assets, code, functionName, args, stdin } }) => {
+let answerInput;
+self.onmessage = ({ data }) => {
+  if (typeof data.answer === 'string') {
+    const answer = answerInput;
+    answerInput = undefined;
+    answer?.(data.answer);
+    return;
+  }
+  void execute(data);
+};
+
+async function execute({ assets, code, functionName, args, stdin, interactive }) {
   let stdout = '';
   let stderr = '';
   const append = (output, line) => {
@@ -44,15 +55,41 @@ self.onmessage = async ({ data: { assets, code, functionName, args, stdin } }) =
     response({ started: true });
     if (functionName === undefined) {
       python.FS.writeFile('main.py', code);
-      python.runPython(`
+      if (interactive) {
+        python.registerJsModule('idef0_input', {
+          request: (prompt) => new Promise((resolve) => {
+            self.postMessage({ input: prompt.slice(0, 4096), stdout, stderr });
+            answerInput = (answer) => {
+              stdout = append(stdout, prompt + answer);
+              resolve(answer);
+            };
+          }),
+        });
+      }
+      // JSPI lets input() suspend the Python stack while the worker receives a reply.
+      const script = `
 import runpy
 import sys
+${interactive ? `
+import builtins
+from idef0_input import request
+from pyodide.ffi import run_sync
+
+def terminal_input(prompt=""):
+    sys.stdout.flush()
+    sys.stderr.flush()
+    return run_sync(request(str(prompt)))
+
+builtins.input = terminal_input
+` : ''}
 try:
     runpy.run_path("main.py", run_name="__main__")
 finally:
     sys.stdout.flush()
     sys.stderr.flush()
-`);
+`;
+      if (interactive) await python.runPythonAsync(script);
+      else python.runPython(script);
       response({ completed: true, stdout, stderr });
       return;
     }
@@ -80,4 +117,4 @@ rendered[:16384] + ("\\n…" if len(rendered) > 16384 else "")
   } catch (error) {
     self.postMessage({ error: String(error).slice(0, 16_384), stdout, stderr });
   }
-};
+}

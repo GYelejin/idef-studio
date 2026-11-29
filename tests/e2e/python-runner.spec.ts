@@ -92,20 +92,40 @@ test('runs a generated function and main.py in the browser', async ({ page }) =>
 
   await page.getByTestId('tab-mainpy').click();
   await page.getByText('Запуск main.py', { exact: true }).click();
-  const stdin = page.getByLabel('Ввод программы');
-
-  await stdin.fill('ab');
+  await page.clock.install();
   await run.click();
-  await expect(alert).toContainText('EOFError', { timeout: 15_000 });
-
-  await stdin.fill('ab\ncd');
-  await run.click();
+  const first = page.getByRole('textbox', { name: /Введите значение для value/ });
+  const second = page.getByRole('textbox', { name: /Введите значение для extra/ });
+  await expect(first).toBeVisible({ timeout: 15_000 });
+  await expect(second).toBeHidden();
+  await page.clock.fastForward(25_000);
+  await expect(first).toBeVisible();
+  await first.fill('ab');
+  await first.press('Enter');
+  await second.fill('cd');
+  await second.press('Enter');
   await expect(page.locator('.python-run-output pre')).toContainText('abcdabcd', { timeout: 15_000 });
 
-  await stdin.fill('ab\n\n');
   await run.click();
+  await first.fill('ab');
+  await first.press('Enter');
+  await expect(second).toBeVisible();
+  await second.press('Enter');
   await expect(page.locator('.python-run-output pre')).toContainText('abab', { timeout: 15_000 });
-  await expect(alert).toBeHidden();
+
+  await run.click();
+  await expect(first).toBeVisible();
+  await page.getByRole('button', { name: 'Остановить', exact: true }).click();
+  await expect(alert).toHaveText('Запуск остановлен.');
+  await expect(first).toBeHidden();
+
+  await page.evaluate(() => Reflect.deleteProperty(WebAssembly, 'Suspending'));
+  await page.getByTestId('tab-pipeline').click();
+  await page.getByTestId('tab-mainpy').click();
+  await page.getByText('Запуск main.py', { exact: true }).click();
+  await page.getByLabel('Ввод программы').fill('ab\ncd');
+  await run.click();
+  await expect(page.locator('.python-run-output pre')).toContainText('abcdabcd', { timeout: 15_000 });
 
   expect(requests).toBe(4);
 });

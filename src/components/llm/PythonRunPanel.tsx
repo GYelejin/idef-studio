@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, Square } from 'lucide-react';
-import { runPython, type PythonRunRequest, type PythonRunResult } from '../../core/llm/pythonRunner';
+import { runPython, supportsInteractivePython, type PythonRunRequest, type PythonRunResult } from '../../core/llm/pythonRunner';
 import type { BlockGenerationTask } from '../../core/llm/types';
 
 type PythonRunPanelProps =
@@ -43,6 +43,9 @@ function buildFunctionRequest(input: string, task: BlockGenerationTask, tasks: B
 
 export function PythonRunPanel(props: PythonRunPanelProps) {
   const isScript = 'mainPyCode' in props;
+  const interactive = isScript && supportsInteractivePython();
+  const [prompt, setPrompt] = useState<{ text: string; reply: (answer: string) => void }>();
+  const [answer, setAnswer] = useState('');
   const [input, setInput] = useState(isScript ? '' : '[]');
   const [output, setOutput] = useState<PythonRunResult>();
   const [phase, setPhase] = useState<'loading' | 'running'>();
@@ -60,17 +63,24 @@ export function PythonRunPanel(props: PythonRunPanelProps) {
     setPhase('loading');
     try {
       const request = isScript
-        ? { code: props.mainPyCode, stdin: input }
+        ? { code: props.mainPyCode, stdin: input, interactive }
         : buildFunctionRequest(input, props.task, props.tasks);
-      setOutput(await runPython(request, job.signal, () => setPhase('running')));
+      setOutput(await runPython(request, job.signal, () => setPhase('running'),
+        interactive ? ({ input, stdout, stderr }, reply) => {
+          setOutput({ stdout, stderr });
+          setAnswer('');
+          setPrompt({ text: input, reply });
+        } : undefined,
+      ));
     } catch (error) {
       const message = job.signal.aborted ? 'Запуск остановлен.'
         : error instanceof Error && error.name === 'TimeoutError' ? 'Превышено время выполнения (20 секунд).'
         : error instanceof Error ? error.message : String(error);
-      setOutput({ error: message, stdout: '', stderr: '' });
+      setOutput((previous) => ({ stdout: '', stderr: '', ...previous, error: message }));
     } finally {
       controller.current = null;
       setPhase(undefined);
+      setPrompt(undefined);
     }
   };
 
@@ -78,13 +88,17 @@ export function PythonRunPanel(props: PythonRunPanelProps) {
     <details className="python-run-panel">
       <summary>{isScript ? 'Запуск main.py' : 'Пробный запуск'}</summary>
       <div className="python-run-form">
-        <label>
-          {isScript ? 'Ввод программы' : 'Аргументы (JSON)'}
-          <textarea value={input} onChange={(event) => setInput(event.target.value)} rows={3} spellCheck={false} />
-        </label>
-        <small>{isScript
-          ? 'По одному ответу на строку, в порядке вызовов input().'
-          : 'Массив для позиционных аргументов или объект для именованных.'}</small>
+        {!interactive && (
+          <>
+            <label>
+              {isScript ? 'Ввод программы' : 'Аргументы (JSON)'}
+              <textarea value={input} onChange={(event) => setInput(event.target.value)} rows={3} spellCheck={false} />
+            </label>
+            <small>{isScript
+              ? 'В этом браузере ответы нужно указать заранее, по одному на строку.'
+              : 'Массив для позиционных аргументов или объект для именованных.'}</small>
+          </>
+        )}
         <div>
           {phase ? (
             <button type="button" onClick={() => controller.current?.abort()}>
@@ -94,15 +108,28 @@ export function PythonRunPanel(props: PythonRunPanelProps) {
             <button type="button" onClick={run}><Play size={14} /> Запустить</button>
           )}
         </div>
-        {phase && <span role="status">{phase === 'loading' ? 'Загружается Python…' : 'Выполняется…'}</span>}
+        {phase && <span role="status">{phase === 'loading' ? 'Загружается Python…' : prompt ? 'Программа ждёт ввода' : 'Выполняется…'}</span>}
         {output && (
           <div className="python-run-output" aria-live="polite">
             {output.error && <pre role="alert">{output.error}</pre>}
-            {isScript && !output.error && !output.stdout && !output.stderr && <span>Программа завершилась без вывода.</span>}
+            {isScript && !phase && !output.error && !output.stdout && !output.stderr && <span>Программа завершилась без вывода.</span>}
             {output.result !== undefined && <><strong>Результат</strong><pre>{output.result}</pre></>}
             {output.stdout && <><strong>Вывод</strong><pre>{output.stdout}</pre></>}
             {output.stderr && <><strong>Диагностика</strong><pre>{output.stderr}</pre></>}
           </div>
+        )}
+        {prompt && (
+          <form className="python-run-form" onSubmit={(event) => {
+            event.preventDefault();
+            prompt.reply(answer);
+            setPrompt(undefined);
+          }}>
+            <label>
+              {prompt.text || 'Ответ программы'}
+              <input value={answer} onChange={(event) => setAnswer(event.target.value)} autoFocus />
+            </label>
+            <div><button type="submit">Отправить</button></div>
+          </form>
         )}
       </div>
     </details>
