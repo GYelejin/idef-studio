@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FilePlus,
   FolderOpen,
@@ -413,50 +414,21 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
       </div>
 
-      {/* Custom Modal Dialog: Create New Project */}
-      {examplesOpen && (
+      {examplesOpen && createPortal(
         <div
-          className="modal-backdrop"
+          className="modal-backdrop examples-backdrop"
           data-testid="examples-modal"
           onClick={() => setExamplesOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.4)',
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
         >
           <div
+            className="examples-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="examples-title"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: '560px',
-              maxHeight: '75vh',
-              background: 'var(--bg-panel)',
-              border: '1px solid var(--border-color)',
-              borderRadius: '8px',
-              boxShadow: '0 16px 36px rgba(0,0,0,0.3)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '14px 18px',
-                borderBottom: '1px solid var(--border-color)',
-                background: 'var(--bg-panel-header)',
-                fontWeight: 600,
-                fontSize: '14px',
-              }}
-            >
-              <span>Примеры моделей IDEF0 ({EXAMPLE_PROJECTS.length})</span>
+            <div className="examples-header">
+              <span id="examples-title">Примеры моделей IDEF0 ({EXAMPLE_PROJECTS.length})</span>
               <button
                 className="btn-icon"
                 onClick={() => setExamplesOpen(false)}
@@ -466,41 +438,26 @@ export const Header: React.FC<HeaderProps> = ({
                 ✕
               </button>
             </div>
-            <div style={{ overflowY: 'auto', padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div className="examples-list">
               {EXAMPLE_PROJECTS.map((item) => (
                 <button
                   key={item.id}
+                  className="examples-item"
                   data-testid={`example-item-${item.id}`}
                   onClick={() => {
                     if (!confirmReplace()) return;
                     store.importProject(JSON.parse(JSON.stringify(item.project)));
                     setExamplesOpen(false);
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '10px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-color)',
-                    background: 'var(--bg-card)',
-                    cursor: 'pointer',
-                  }}
                 >
-                  <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>
-                    {item.title}
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', flexShrink: 0 }}>
-                    {item.source} · {item.project.diagrams.length} диагр.
-                  </span>
+                  <span className="examples-item-title">{item.title}</span>
+                  <span className="examples-item-meta">{item.source} · {item.project.diagrams.length} диагр.</span>
                 </button>
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {createModalOpen && (

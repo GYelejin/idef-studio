@@ -90,3 +90,42 @@ test('keeps the canvas and toolbar available in a narrow window', async ({ page 
   await expect(page.getByTestId('diagram-tree-panel')).toBeHidden();
   expect((await canvas.boundingBox())!.width).toBeGreaterThan(700);
 });
+
+test('keeps long titles and metadata within the examples catalog', async ({ page }) => {
+  for (const width of [760, 390]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.goto('/');
+    await page.getByTestId('btn-examples-menu').click();
+    const catalog = page.getByRole('dialog', { name: /Примеры моделей IDEF0/ });
+    await expect(catalog).toBeVisible();
+    expect(await page.evaluate(() =>
+      document.elementFromPoint(4, 435)?.getAttribute('data-testid')
+    )).toBe('examples-modal');
+    const layout = await catalog.evaluate(dialog => {
+      const rows = [...dialog.querySelectorAll<HTMLElement>('.examples-item')];
+      const outsideRows = rows.filter(row => {
+        const bounds = row.getBoundingClientRect();
+        return [...row.children].some(child => {
+          const item = child.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(child);
+          return item.left < bounds.left || item.right > bounds.right
+            || [...range.getClientRects()].some(rect => rect.left < bounds.left || rect.right > bounds.right);
+        });
+      });
+      const list = dialog.querySelector('.examples-list')!;
+      return {
+        overflowing: outsideRows.length,
+        dialogWidth: dialog.getBoundingClientRect().width,
+        horizontalScroll: list.scrollWidth > list.clientWidth,
+        verticalScroll: list.scrollHeight > list.clientHeight,
+      };
+    });
+    expect(layout.overflowing).toBe(0);
+    expect(layout.dialogWidth).toBeLessThan(width);
+    expect(layout.horizontalScroll).toBe(false);
+    expect(layout.verticalScroll).toBe(true);
+    await page.getByTestId('example-item-ramus-rk2').click();
+    await expect(catalog).toBeHidden();
+  }
+});
