@@ -1,0 +1,64 @@
+/* global self, URL, Response, importScripts */
+
+// This classic worker runs inside an iframe with an opaque origin and a network-blocking CSP.
+self.onmessage = async ({ data: { assets, code, functionName, args } }) => {
+  let stdout = '';
+  let stderr = '';
+  const append = (output, line) => {
+    const limit = 16_384;
+    if (output.length >= limit) return output;
+    const next = output + line + '\n';
+    return next.length > limit ? next.slice(0, limit) + '\n…' : next;
+  };
+
+  const objectURL = (name) => URL.createObjectURL(assets[name]);
+  const originalFetch = self.fetch;
+  try {
+    importScripts(objectURL('pyodide.asm.js'));
+    const { loadPyodide } = await import(objectURL('pyodide.mjs'));
+
+    // Pyodide resolves the WASM file next to indexURL. Serve the bundled bytes
+    // in memory because this worker cannot fetch from the app or the internet.
+    const indexURL = 'https://pyodide.invalid/';
+    self.fetch = (url, options) => String(url) === indexURL + 'pyodide.asm.wasm'
+      ? Promise.resolve(new Response(assets['pyodide.asm.wasm'], {
+        headers: { 'Content-Type': 'application/wasm' },
+      }))
+      : originalFetch(url, options);
+
+    const python = await loadPyodide({
+      indexURL,
+      stdLibURL: objectURL('python_stdlib.zip'),
+      lockFileContents: await assets['pyodide-lock.json'].text(),
+    });
+    self.fetch = originalFetch;
+    python.setStdout({ batched: (line) => { stdout = append(stdout, line); } });
+    python.setStderr({ batched: (line) => { stderr = append(stderr, line); } });
+    python.setStdin({ stdin: () => null });
+
+    const response = self.postMessage.bind(self);
+    const namespace = python.runPython('dict()');
+    namespace.set('source', code);
+    namespace.set('function_name', functionName);
+    namespace.set('arguments_json', JSON.stringify(args));
+
+    response({ started: true });
+    const result = python.runPython(`
+import json
+
+namespace = {"__name__": "__idef0_test__"}
+arguments = json.loads(arguments_json)
+exec(compile(source, "<сгенерированный код>", "exec"), namespace)
+function = namespace[function_name]
+value = function(**arguments) if isinstance(arguments, dict) else function(*arguments)
+try:
+    rendered = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
+except (TypeError, ValueError):
+    rendered = repr(value)
+rendered[:16384] + ("\\n…" if len(rendered) > 16384 else "")
+`, { globals: namespace });
+    response({ result, stdout, stderr });
+  } catch (error) {
+    self.postMessage({ error: String(error).slice(0, 16_384), stdout, stderr });
+  }
+};

@@ -24,6 +24,8 @@ import { Project } from '../../types/idef0';
 import { assembleMainPy } from '../../core/llm/client';
 import { buildPipelineTree, PipelineTreeNode } from './pipelineTree';
 import { useLlmGeneration } from './useLlmGeneration';
+import { PythonRunPanel } from './PythonRunPanel';
+import { isTauriRuntime } from '../../core/filePlatform';
 
 interface LlmGeneratorModalProps {
   project: Project;
@@ -604,6 +606,10 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                           </div>
                         </div>
                       </div>
+
+                      {selectedTask.generatedCode && !isGenerating && !isTauriRuntime() && (
+                        <PythonRunPanel key={selectedTask.id} task={selectedTask} tasks={tasks} />
+                      )}
 
                       {/* Code Area */}
                       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>

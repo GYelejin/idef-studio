@@ -677,3 +677,62 @@ textarea.form-input {
 .llm-warning-badge:focus .llm-warning-details {
   visibility: visible;
 }
+
+.python-run-panel {
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.python-run-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.python-run-form,
+.python-run-form label {
+  display: grid;
+  gap: 6px;
+}
+
+.python-run-form {
+  margin-top: 8px;
+}
+
+.python-run-form textarea,
+.python-run-output pre {
+  font: 12px/1.4 monospace;
+}
+
+.python-run-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.python-run-form button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: white;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.python-run-output pre {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+  padding: 6px;
+  background: #f8fafc;
+}
+
+.python-run-output [role="alert"] {
+  color: #b91c1c;
+}
