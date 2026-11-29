@@ -87,3 +87,23 @@ test('keeps IDEF0 connections on their designated faces after moving A1', async 
   });
   expect(invalid).toEqual([]);
 });
+
+test('does not loop the endpoint preview when the pointer is inside a block', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('btn-example').click();
+  const path = page.locator('#path-flow-supplier-list');
+  await page.getByText('Список', { exact: true }).click();
+  const handle = (await page.getByTestId('endpoint-handle-source-flow-supplier-list').boundingBox())!;
+  const canvas = (await page.getByTestId('idef0-svg-canvas').boundingBox())!;
+  const original = await path.getAttribute('d');
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 488 * canvas.width / 1600, canvas.y + 232 * canvas.height / 900);
+  const preview = page.locator('#draft-endpoint-layer path');
+  await expect(preview).toBeVisible();
+  const points = (await preview.getAttribute('d'))!.match(/-?[\d.]+,-?[\d.]+/g)!;
+  expect(new Set(points).size).toBe(points.length);
+  await expect(path).toHaveAttribute('d', original!);
+  await page.mouse.up();
+  await expect(preview).toHaveCount(0);
+});

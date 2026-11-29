@@ -1,7 +1,7 @@
 import React from 'react';
 import { Diagram, Side, ArrowEndpoint } from '../../types/idef0';
 import { DragState } from './types';
-import { CANVAS_WIDTH, CANVAS_HEIGHT, buildOrthogonalRoute, pointsToSvgPath } from '../../core/geometry';
+import { CANVAS_WIDTH, CANVAS_HEIGHT, buildOrthogonalRoute, pointInRect, pointsToSvgPath } from '../../core/geometry';
 
 interface CanvasDraftOverlayProps {
   dragState: DragState | null;
@@ -23,6 +23,12 @@ const CanvasDraftOverlay: React.FC<CanvasDraftOverlayProps> = ({
       default: return 'Стрелка';
     }
   };
+
+  // An unsnapped endpoint inside a block cannot be routed around that same block.
+  const freePoint = dragState?.currentSnap ? undefined : dragState?.currentPoint;
+  const previewObstacles = freePoint
+    ? diag.blocks.filter(block => !pointInRect(freePoint, block))
+    : diag.blocks;
 
   return (
     <>
@@ -127,7 +133,7 @@ const CanvasDraftOverlay: React.FC<CanvasDraftOverlayProps> = ({
             point: dragState.draftSource.point,
           },
           targetEndpoint,
-          diag.blocks
+          previewObstacles
         );
 
         return (
@@ -183,7 +189,7 @@ const CanvasDraftOverlay: React.FC<CanvasDraftOverlayProps> = ({
           targetEndpoint = arrow.target;
         }
 
-        const previewPoints = buildOrthogonalRoute(sourceEndpoint, targetEndpoint, diag.blocks);
+        const previewPoints = buildOrthogonalRoute(sourceEndpoint, targetEndpoint, previewObstacles);
 
         return (
           <g id="draft-endpoint-layer" pointerEvents="none">
