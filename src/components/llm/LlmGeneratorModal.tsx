@@ -509,6 +509,9 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                           {selectedTask.verificationStatus === 'warning' && (
                             <span
                               data-testid="llm-warning-badge"
+                              className="llm-warning-badge"
+                              tabIndex={0}
+                              aria-describedby="llm-warning-details"
                               style={{
                                 fontSize: '11px',
                                 fontWeight: 600,
@@ -517,9 +520,16 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                                 padding: '2px 7px',
                                 borderRadius: '4px',
                               }}
-                              title={(selectedTask.verificationNotes || []).join('; ')}
                             >
                               ⚠ Есть замечания
+                              <span id="llm-warning-details" role="tooltip" className="llm-warning-details">
+                                <strong>{selectedTask.astIssues?.length ? 'AST-проверка' : 'LLM-верификация'}</strong>
+                                <span>
+                                  {selectedTask.verificationNotes?.length
+                                    ? selectedTask.verificationNotes.join('\n')
+                                    : 'Подробности отсутствуют.'}
+                                </span>
+                              </span>
                             </span>
                           )}
                         </div>
@@ -544,18 +554,6 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                           </button>
                         )}
                       </div>
-
-                      {selectedTask.astIssues && (
-                        <div
-                          role="status"
-                          data-testid="llm-block-ast-status"
-                          style={{ fontSize: '12px', color: selectedTask.astIssues.length ? '#b45309' : '#15803d' }}
-                        >
-                          {selectedTask.astIssues.length
-                            ? `AST-проверка выявила ошибки: ${selectedTask.astIssues.join(' · ')}`
-                            : 'AST-проверка прошла'}
-                        </div>
-                      )}
 
                       {/* Clean ICOM Summary */}
                       <div

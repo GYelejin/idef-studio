@@ -33,7 +33,6 @@ test('checks Python AST before audit and after assembling main.py', async ({ pag
   await page.getByTestId('btn-llm-magic').click();
   await page.getByTestId('btn-start-generation').click();
   await expect(page.getByTestId('llm-verified-badge')).toBeVisible({ timeout: 35_000 });
-  await expect(page.getByTestId('llm-block-ast-status')).toHaveText('AST-проверка прошла');
   expect(requests).toHaveLength(4);
   expect(requests[1]).toContain('Строка 1, столбец');
   expect(requests[2]).toContain('отсутствует оператор return');
@@ -41,4 +40,29 @@ test('checks Python AST before audit and after assembling main.py', async ({ pag
 
   await page.getByTestId('tab-mainpy').click();
   await expect(page.getByRole('status')).toHaveText('AST-проверка прошла');
+});
+
+test('shows AST diagnostics on hover over the warning badge', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('idef0_llm_config_v1', JSON.stringify({
+      apiUrl: window.location.origin + '/v1',
+    }));
+  });
+  await page.route('**/v1/chat/completions', async (route) => {
+    await route.fulfill({
+      json: { choices: [{ message: { content: 'def broken()\n    return 1' } }] },
+    });
+  });
+
+  await page.goto('/');
+  await page.getByTestId('btn-llm-magic').click();
+  await page.getByTestId('btn-start-generation').click();
+  const badge = page.getByTestId('llm-warning-badge');
+  await expect(badge).toBeVisible({ timeout: 35_000 });
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toBeHidden();
+  await badge.hover();
+  await expect(tooltip).toContainText('AST-проверка');
+  await expect(tooltip).toContainText('Строка 1, столбец');
+  await expect(tooltip).toBeVisible();
 });
