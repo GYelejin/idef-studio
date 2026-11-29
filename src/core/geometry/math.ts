@@ -111,7 +111,7 @@ export function getRenderPointsForArrow(arrow: Arrow, junctions?: Junction[], ar
     const junc = junctions.find((j) => j.id === arrow.source.id);
     if (junc) {
       const parent = arrows.find((a) => a.id === junc.parentArrowId);
-      if (parent && parent.points && parent.points.length >= 2) {
+      if (parent && parent.id !== arrow.id && parent.points && parent.points.length >= 2) {
         const childDx = pts[1].x - pts[0].x;
         const childDy = pts[1].y - pts[0].y;
         const childIsVert = Math.abs(childDx) < 1 && Math.abs(childDy) > 0;
@@ -134,7 +134,7 @@ export function getRenderPointsForArrow(arrow: Arrow, junctions?: Junction[], ar
               const parentEntersFromSide = (flowDirX > 0 && junc.point.x > minX + 2) || (flowDirX < 0 && junc.point.x < maxX - 2);
               if (parentEntersFromSide) {
                 if (childIsVert || (childIsHoriz && Math.sign(childDx) === flowDirX)) {
-                  pts = [{ x: junc.point.x - flowDirX * 15, y: junc.point.y }, ...pts];
+                  pts = [{ x: junc.point.x - flowDirX * Math.min(15, Math.abs(junc.point.x - p1.x)), y: junc.point.y }, ...pts];
                   break;
                 }
               }
@@ -150,7 +150,7 @@ export function getRenderPointsForArrow(arrow: Arrow, junctions?: Junction[], ar
               const parentEntersFromSide = (flowDirY > 0 && junc.point.y > minY + 2) || (flowDirY < 0 && junc.point.y < maxY - 2);
               if (parentEntersFromSide) {
                 if (childIsHoriz || (childIsVert && Math.sign(childDy) === flowDirY)) {
-                  pts = [{ x: junc.point.x, y: junc.point.y - flowDirY * 15 }, ...pts];
+                  pts = [{ x: junc.point.x, y: junc.point.y - flowDirY * Math.min(15, Math.abs(junc.point.y - p1.y)) }, ...pts];
                   break;
                 }
               }
@@ -166,7 +166,7 @@ export function getRenderPointsForArrow(arrow: Arrow, junctions?: Junction[], ar
     const junc = junctions.find((j) => j.id === arrow.target.id);
     if (junc) {
       const parent = arrows.find((a) => a.id === junc.parentArrowId);
-      if (parent && parent.points && parent.points.length >= 2) {
+      if (parent && parent.id !== arrow.id && parent.points && parent.points.length >= 2) {
         const lastIdx = pts.length - 1;
         const childDx = pts[lastIdx].x - pts[lastIdx - 1].x;
         const childDy = pts[lastIdx].y - pts[lastIdx - 1].y;
@@ -187,8 +187,9 @@ export function getRenderPointsForArrow(arrow: Arrow, junctions?: Junction[], ar
             const maxX = Math.max(p1.x, p2.x);
             if (junc.point.x >= minX - 1 && junc.point.x <= maxX + 1) {
               const flowDirX = Math.sign(parentDx) || 1;
-              if (childIsVert || (childIsHoriz && Math.sign(childDx) === flowDirX)) {
-                pts = [...pts, { x: junc.point.x + flowDirX * 15, y: junc.point.y }];
+              const extension = Math.min(15, (p2.x - junc.point.x) * flowDirX);
+              if (extension > 0 && (childIsVert || (childIsHoriz && Math.sign(childDx) === flowDirX))) {
+                pts = [...pts, { x: junc.point.x + flowDirX * extension, y: junc.point.y }];
                 break;
               }
             }
@@ -200,8 +201,9 @@ export function getRenderPointsForArrow(arrow: Arrow, junctions?: Junction[], ar
             const maxY = Math.max(p1.y, p2.y);
             if (junc.point.y >= minY - 1 && junc.point.y <= maxY + 1) {
               const flowDirY = Math.sign(parentDy) || 1;
-              if (childIsHoriz || (childIsVert && Math.sign(childDy) === flowDirY)) {
-                pts = [...pts, { x: junc.point.x, y: junc.point.y + flowDirY * 15 }];
+              const extension = Math.min(15, (p2.y - junc.point.y) * flowDirY);
+              if (extension > 0 && (childIsHoriz || (childIsVert && Math.sign(childDy) === flowDirY))) {
+                pts = [...pts, { x: junc.point.x, y: junc.point.y + flowDirY * extension }];
                 break;
               }
             }

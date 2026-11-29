@@ -32,6 +32,7 @@ export interface Arrow {
   pinned?: boolean;
   points: Point[]; // Sequence of orthogonal waypoints from source to target
   labelPos?: Point;
+  showLabel?: boolean;
   showLeader?: boolean;
   leaderPoints?: Point[];
   tunnelSource?: boolean; // IDEF0 Arrow Tunneling at source ( )

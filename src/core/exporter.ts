@@ -92,7 +92,7 @@ export function exportDiagramToSvg(diagram: Diagram): string {
       svg += `    <path class="flow-leader" d="${leaderD}" stroke="${arrowCol}" id="leader-${arrow.id}" />\n`;
     }
 
-    if (arrow.label) {
+    if (arrow.label && arrow.showLabel !== false) {
       const labelX = arrow.labelPos ? arrow.labelPos.x : arrow.points[0].x + 10;
       const labelY = arrow.labelPos ? arrow.labelPos.y : arrow.points[0].y - 10;
       const lines = arrow.label.split('\n');
@@ -227,11 +227,11 @@ export function importProjectFromJson(jsonString: string): { success: boolean; p
     const data = JSON.parse(jsonString);
 
     if (!data || typeof data !== 'object') {
-      return { success: false, error: 'Файл не содержит проект IDEF0 Studio' };
+      return { success: false, error: 'В файле нет данных проекта IDEF0 Studio' };
     }
 
     if (!data.id || !data.name || !Array.isArray(data.diagrams)) {
-      return { success: false, error: 'Отсутствуют обязательные системные поля проекта (id, name, diagrams)' };
+      return { success: false, error: 'В файле отсутствуют обязательные сведения о проекте или его диаграммах' };
     }
 
     // Validate diagrams
@@ -267,6 +267,6 @@ export function importProjectFromJson(jsonString: string): { success: boolean; p
 
     return { success: true, project: data as Project };
   } catch {
-    return { success: false, error: 'Не удалось прочитать файл проекта. Проверьте, что он сохранён полностью.' };
+    return { success: false, error: 'Не удалось прочитать файл проекта IDEF0 Studio' };
   }
 }

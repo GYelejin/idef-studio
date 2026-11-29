@@ -18,6 +18,6 @@ describe('ТЕСТ №192: Отсутствие обязательных пол�
   it('отклоняет проект без списка диаграмм', () => {
     const res = importProjectFromJson(JSON.stringify({ id: 'p1', name: 'Проект' }));
     expect(res.success).toBe(false);
-    expect(res.error).toContain('Отсутствуют обязательные системные поля');
+    expect(res.error).toBe('В файле отсутствуют обязательные сведения о проекте или его диаграммах');
   });
 });

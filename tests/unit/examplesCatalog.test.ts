@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { EXAMPLE_PROJECTS } from '../../src/core/examplesCatalog';
-import { distanceToSegment, getSegmentsFromPoints, validateArrowConnection } from '../../src/core/geometry';
+import { distanceToSegment, getSegmentsFromPoints, isOrthogonal, validateArrowConnection } from '../../src/core/geometry';
 import { runIDEF0Linter } from '../../src/core/linter';
 
 for (const { id, project } of EXAMPLE_PROJECTS) {
@@ -12,10 +12,13 @@ for (const { id, project } of EXAMPLE_PROJECTS) {
 
         for (const arrow of diagram.arrows) {
           expect(validateArrowConnection(arrow.source, arrow.target).valid).toBe(true);
+          expect(arrow.points.length).toBeGreaterThanOrEqual(2);
+          expect(arrow.points.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))).toBe(true);
           expect(arrow.points[0]).toEqual(arrow.source.point);
           expect(arrow.points.at(-1)).toEqual(arrow.target.point);
           for (const segment of getSegmentsFromPoints(arrow.points)) {
             expect(segment.start).not.toEqual(segment.end);
+            expect(isOrthogonal(segment.start, segment.end)).toBe(true);
           }
           for (const end of [arrow.source, arrow.target]) {
             if (end.type === 'block') {
