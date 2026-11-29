@@ -38,7 +38,8 @@ test('keeps Ramus export text inside the page and block title inside its rectang
   const exportFile = async (format: 'svg' | 'png') => {
     await page.getByTestId('btn-export').click();
     await page.getByTestId('export-format-' + format).click();
-    await page.getByTestId('checkbox-diag-A0').uncheck();
+    await page.getByRole('button', { name: 'Снять все', exact: true }).click();
+    await page.getByTestId('checkbox-diag-A-0').check();
     const download = page.waitForEvent('download');
     await page.getByTestId('btn-do-export').click();
     const file = await download;
