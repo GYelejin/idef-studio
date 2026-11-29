@@ -734,3 +734,43 @@ textarea.form-input {
 .python-run-output [role="alert"] {
   color: #b91c1c;
 }
+
+
+@media (max-width: 900px) {
+  .header-bar {
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    padding: 6px 10px;
+  }
+
+  .header-divider {
+    display: none;
+  }
+
+  .header-group {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .workspace-container .side-panel {
+    position: absolute;
+    top: 0;
+    z-index: 45;
+    max-width: min(85vw, 340px);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  }
+
+  .workspace-container .side-panel.left {
+    left: 0;
+  }
+
+  .workspace-container .side-panel.right {
+    right: 0;
+  }
+
+  .canvas-viewport {
+    padding: 12px;
+  }
+}

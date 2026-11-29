@@ -1,5 +1,6 @@
 import { Diagram, Point, Project } from '../types/idef0';
-import { pointsToSvgPath, getRenderPointsForArrow, getBlockCode, getTunnelParenthesisPath } from './geometry';
+import { pointsToSvgPath, getRenderPointsForArrow, getBlockCode, getTunnelParenthesisPath, CANVAS_WIDTH, CANVAS_HEIGHT } from './geometry';
+import { createExportTextLayout } from './exportTextLayout';
 
 function escapeXml(unsafe: string): string {
   if (!unsafe) return '';
@@ -12,10 +13,17 @@ function escapeXml(unsafe: string): string {
 }
 
 export function exportDiagramToSvg(diagram: Diagram): string {
+  const textLayout = createExportTextLayout();
+  const textElement = (cls: string, id: string, { x, y, lines, fontSize, lineHeight }: ReturnType<typeof textLayout.blockTitle>) =>
+    `    <text class="${cls}" x="${x}" y="${y}" font-size="${fontSize}" id="${escapeXml(id)}">${lines.length === 1
+      ? escapeXml(lines[0])
+      : lines.map((line, index) => `<tspan x="${x}" dy="${index === 0 ? 0 : lineHeight}">${escapeXml(line)}</tspan>`).join('')
+    }</text>\n`;
+
   // SVG Header & Defs
   let svg = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg
-   viewBox="0 0 1600 900"
+   viewBox="0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}"
    width="100%"
    height="100%"
    version="1.1"
@@ -54,10 +62,10 @@ export function exportDiagramToSvg(diagram: Diagram): string {
 
   svg += `    <style id="style1">
       .block-rect { stroke: #000000; stroke-width: 1.5; }
-      .block-text { font-family: Arial, Helvetica, sans-serif; font-size: 15px; font-weight: bold; fill: #000000; text-anchor: middle; }
+      .block-text { font-family: Arial, Helvetica, sans-serif; font-weight: bold; fill: #000000; text-anchor: middle; }
       .flow-line { fill: none; stroke-width: 1.2; stroke-linecap: square; stroke-linejoin: miter; }
       .flow-leader { fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: miter; }
-      .flow-label { font-family: Arial, Helvetica, sans-serif; font-size: 12px; fill: #000000; }
+      .flow-label { font-family: Arial, Helvetica, sans-serif; fill: #000000; }
       .junction-dot { r: 3; }
     </style>
   </defs>
@@ -92,46 +100,18 @@ export function exportDiagramToSvg(diagram: Diagram): string {
       svg += `    <path class="flow-leader" d="${leaderD}" stroke="${arrowCol}" id="leader-${arrow.id}" />\n`;
     }
 
-    if (arrow.label) {
-      const labelX = arrow.labelPos ? arrow.labelPos.x : arrow.points[0].x + 10;
-      const labelY = arrow.labelPos ? arrow.labelPos.y : arrow.points[0].y - 10;
-      const lines = arrow.label.split('\n');
-
-      if (lines.length === 1) {
-        svg += `    <text class="flow-label" x="${labelX}" y="${labelY}" id="text-${arrow.id}">${escapeXml(lines[0])}</text>\n`;
-      } else {
-        svg += `    <text class="flow-label" x="${labelX}" y="${labelY}" id="text-${arrow.id}">`;
-        lines.forEach((line, idx) => {
-          svg += `<tspan x="${labelX}" dy="${idx === 0 ? 0 : 15}" id="tspan-${arrow.id}-${idx + 1}">${escapeXml(line)}</tspan>`;
-        });
-        svg += `</text>\n`;
-      }
-    }
-
     svg += `  </g>\n`;
   }
 
   // Render Functional Blocks
   svg += `  <g id="blocks">\n`;
   for (const block of diagram.blocks) {
-    const textCenterX = block.x + block.width / 2;
-    const textCenterY = block.y + block.height / 2;
-    const lines = block.name.split('\n');
     const blockFill = '#ffffff';
 
     svg += `    <g id="${block.id}">\n`;
     svg += `      <rect class="block-rect" x="${block.x}" y="${block.y}" width="${block.width}" height="${block.height}" fill="${blockFill}" id="rect-${block.id}" />\n`;
 
-    if (lines.length === 1) {
-      svg += `      <text class="block-text" x="${textCenterX}" y="${textCenterY + 5}" id="text-${block.id}">${escapeXml(lines[0])}</text>\n`;
-    } else {
-      svg += `      <text class="block-text" x="${textCenterX}" y="${textCenterY}" id="text-${block.id}">`;
-      lines.forEach((line, idx) => {
-        const dy = idx === 0 ? -6 * (lines.length - 1) : 20;
-        svg += `<tspan x="${textCenterX}" dy="${dy}" id="tspan-${block.id}-${idx + 1}">${escapeXml(line)}</tspan>`;
-      });
-      svg += `</text>\n`;
-    }
+    svg += textElement('block-text', `text-${block.id}`, textLayout.blockTitle(block));
 
     const nodeNum = getBlockCode(diagram.code, block.nodeNumber);
     svg += `      <text class="block-number" x="${block.x + block.width - 8}" y="${block.y + block.height - 8}" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#000000">${nodeNum}</text>\n`;
@@ -139,7 +119,11 @@ export function exportDiagramToSvg(diagram: Diagram): string {
     svg += `    </g>\n`;
   }
   svg += `  </g>\n`;
-  svg += `</svg>`;
+  svg += '  <g id="flow-labels">\n';
+  for (const arrow of diagram.arrows) {
+    if (arrow.label) svg += textElement('flow-label', `text-${arrow.id}`, textLayout.arrowLabel(arrow, diagram.blocks));
+  }
+  svg += '  </g>\n</svg>';
   return svg;
 }
 
@@ -159,8 +143,8 @@ export async function exportSvgToPngBlob(svgString: string, scale = 2): Promise<
     img.onload = () => {
       try {
         const canvas = document.createElement('canvas');
-        canvas.width = 1600 * scale;
-        canvas.height = 900 * scale;
+        canvas.width = CANVAS_WIDTH * scale;
+        canvas.height = CANVAS_HEIGHT * scale;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           URL.revokeObjectURL(url);

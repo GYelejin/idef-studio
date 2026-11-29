@@ -8,6 +8,8 @@ import { Inspector } from './components/Inspector';
 import { ExportModal } from './components/ExportModal';
 import { Canvas } from './components/Canvas';
 import { store } from './core/store';
+import { COMPACT_WORKSPACE_QUERY } from './core/store/types';
+import { CANVAS_WIDTH } from './core/geometry';
 import { runIDEF0Linter } from './core/linter';
 import LlmGeneratorModal from './components/llm/LlmGeneratorModal';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -49,6 +51,20 @@ const App: React.FC = () => {
     };
   }, []);
 
+  useEffect(() => {
+    const media = window.matchMedia(COMPACT_WORKSPACE_QUERY);
+    const updateWorkspace = () => {
+      if (!media.matches) return;
+      const { leftPanelOpen, rightPanelOpen, zoom } = store.getState();
+      if (leftPanelOpen) store.toggleLeftPanel();
+      if (rightPanelOpen) store.toggleRightPanel();
+      if (zoom === 1) store.setZoom(Math.max(0.2, (window.innerWidth - 28) / CANVAS_WIDTH));
+    };
+    updateWorkspace();
+    media.addEventListener('change', updateWorkspace);
+    return () => media.removeEventListener('change', updateWorkspace);
+  }, []);
+
   // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -62,7 +78,7 @@ const App: React.FC = () => {
         return;
       }
 
-      if (tagName === 'INPUT' || tagName === 'TEXTAREA') {
+      if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') {
         return;
       }
 

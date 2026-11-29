@@ -7,7 +7,7 @@ import {
   ICOMRole,
   SnapTarget,
 } from '../../types/idef0';
-import { EditorState, Listener, ToolMode, ProjectSnapshot, STORAGE_KEY } from './types';
+import { EditorState, Listener, ToolMode, ProjectSnapshot, COMPACT_WORKSPACE_QUERY, STORAGE_KEY } from './types';
 import { createCleanProject, readProjectDraft } from './projectFactory';
 import { HistoryOps } from './historyOps';
 import { BlockOps } from './blockOps';
@@ -125,11 +125,17 @@ export class EditorStore {
 
   public toggleLeftPanel(): void {
     this.state.leftPanelOpen = !this.state.leftPanelOpen;
+    if (this.state.leftPanelOpen && globalThis.matchMedia?.(COMPACT_WORKSPACE_QUERY).matches) {
+      this.state.rightPanelOpen = false;
+    }
     this.notify();
   }
 
   public toggleRightPanel(): void {
     this.state.rightPanelOpen = !this.state.rightPanelOpen;
+    if (this.state.rightPanelOpen && globalThis.matchMedia?.(COMPACT_WORKSPACE_QUERY).matches) {
+      this.state.leftPanelOpen = false;
+    }
     this.notify();
   }
 

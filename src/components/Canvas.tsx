@@ -41,7 +41,7 @@ export const Canvas: React.FC<CanvasProps> = ({ state, onCursorChange }) => {
   useEffect(() => {
     const isInputFocused = (target: EventTarget | null) => {
       const el = target as HTMLElement | null;
-      return el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.isContentEditable;
+      return el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.tagName === 'SELECT' || el?.isContentEditable;
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {

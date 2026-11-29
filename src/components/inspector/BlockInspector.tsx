@@ -139,22 +139,23 @@ const BlockInspector: React.FC<BlockInspectorProps> = ({
                 ? 'Номер блока (контекстная диаграмма: 0)'
                 : 'Номер блока (1-8)'}
             </label>
-            <input
-              type="number"
-              min={isTopLevelContextBlock ? 0 : 1}
-              max={isTopLevelContextBlock ? 0 : 8}
+            <select
               className="form-input"
               disabled={isTopLevelContextBlock}
-              value={isTopLevelContextBlock ? 0 : block.nodeNumber}
-              onChange={(e) => {
-                if (isTopLevelContextBlock) return;
-                const val = parseInt(e.target.value, 10);
-                const num = isNaN(val) ? 1 : Math.max(1, Math.min(8, val));
-                store.updateBlock(block.id, { nodeNumber: num });
-              }}
-              style={isTopLevelContextBlock ? { background: 'var(--bg-card, #f8fafc)', cursor: 'not-allowed', color: 'var(--text-secondary, #64748b)' } : undefined}
+              value={block.nodeNumber}
+              onChange={(e) => store.updateBlock(block.id, { nodeNumber: Number(e.target.value) })}
               data-testid="input-block-number"
-            />
+            >
+              {(isTopLevelContextBlock ? [0] : [
+                ...new Set([1, 2, 3, 4, 5, 6, 7, 8, block.nodeNumber]),
+              ]).map(number => {
+                const occupied = number !== block.nodeNumber
+                  && diag.blocks.some(other => other.nodeNumber === number);
+                return <option key={number} value={number} disabled={occupied}>
+                  {number}{occupied ? ' (занят)' : ''}
+                </option>;
+              })}
+            </select>
           </div>
   
           <button

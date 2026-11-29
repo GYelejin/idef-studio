@@ -23,6 +23,8 @@ export interface EditorState {
 
 export type Listener = (state: EditorState) => void;
 
+export const COMPACT_WORKSPACE_QUERY = '(max-width: 900px)';
+
 export const STORAGE_KEY = 'idef0_project_v18';
 
 export function getActiveDiagram(state: EditorState): Diagram | undefined {
