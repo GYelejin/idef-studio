@@ -29,10 +29,23 @@ test('checks Python AST before audit and after assembling main.py', async ({ pag
     });
   });
 
+  await page.setViewportSize({ width: 950, height: 900 });
   await page.goto('/');
+  await page.evaluate(() => {
+    const editor = (window as unknown as { store: import('../../src/core/store').EditorStore }).store;
+    const block = editor.getActiveDiagram()!.blocks[0];
+    editor.updateBlock(block.id, { name: 'Заполнение случайным образом матрицы последовательными без повторений числами Фибоначчи' });
+  });
   await page.getByTestId('btn-llm-magic').click();
   await page.getByTestId('btn-start-generation').click();
-  await expect(page.getByTestId('llm-verified-badge')).toBeVisible({ timeout: 35_000 });
+  const verified = page.getByTestId('llm-verified-badge');
+  await expect(verified).toBeVisible({ timeout: 35_000 });
+  const copy = page.getByRole('button', { name: 'Копировать', exact: true });
+  await expect(copy).toBeVisible();
+  const badgeBox = (await verified.boundingBox())!;
+  const copyBox = (await copy.boundingBox())!;
+  expect(copyBox.x - (badgeBox.x + badgeBox.width)).toBeGreaterThanOrEqual(8);
+  expect(Math.abs(badgeBox.y + badgeBox.height / 2 - copyBox.y - copyBox.height / 2)).toBeLessThan(1);
   expect(requests).toHaveLength(4);
   expect(requests[1]).toContain('Строка 1, столбец');
   expect(requests[2]).toContain('отсутствует оператор return');

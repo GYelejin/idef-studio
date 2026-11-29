@@ -481,11 +481,13 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: '8px 12px',
                           borderBottom: '1px solid #f1f5f9',
                           paddingBottom: '8px',
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 200px', minWidth: 0 }}>
                           <span
                             style={{
                               fontFamily: 'monospace',
@@ -499,13 +501,17 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                           >
                             {selectedTask.code}
                           </span>
-                          <span style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>
+                          <span style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a', overflowWrap: 'anywhere' }}>
                             {selectedTask.name}
                           </span>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                           {selectedTask.verificationStatus === 'verified' && (
                             <span
                               data-testid="llm-verified-badge"
                               style={{
+                                whiteSpace: 'nowrap',
                                 fontSize: '11px',
                                 fontWeight: 600,
                                 color: '#15803d',
@@ -529,6 +535,7 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                               tabIndex={0}
                               aria-describedby="llm-warning-details"
                               style={{
+                                whiteSpace: 'nowrap',
                                 fontSize: '11px',
                                 fontWeight: 600,
                                 color: '#b45309',
@@ -548,27 +555,27 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                               </span>
                             </span>
                           )}
+                          {selectedTask.generatedCode && (
+                            <button
+                              onClick={() => handleCopyCode(selectedTask.generatedCode ?? '')}
+                              style={{
+                                border: '1px solid #cbd5e1',
+                                background: '#ffffff',
+                                borderRadius: '4px',
+                                padding: '3px 8px',
+                                cursor: 'pointer',
+                                fontSize: '11px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {copied ? <Check size={12} style={{ color: '#16a34a' }} /> : <Copy size={12} />}
+                              {copied ? 'Скопировано' : 'Копировать'}
+                            </button>
+                          )}
                         </div>
-
-                        {selectedTask.generatedCode && (
-                          <button
-                            onClick={() => handleCopyCode(selectedTask.generatedCode ?? '')}
-                            style={{
-                              border: '1px solid #cbd5e1',
-                              background: '#ffffff',
-                              borderRadius: '4px',
-                              padding: '3px 8px',
-                              cursor: 'pointer',
-                              fontSize: '11px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                            }}
-                          >
-                            {copied ? <Check size={12} style={{ color: '#16a34a' }} /> : <Copy size={12} />}
-                            {copied ? 'Скопировано' : 'Копировать'}
-                          </button>
-                        )}
                       </div>
 
                       {/* Clean ICOM Summary */}
