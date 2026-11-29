@@ -66,8 +66,6 @@ export function buildBottomUpBlockTasks(project: Project): BlockGenerationTask[]
         isLeaf: !decomp,
         icom,
         status: 'pending',
-        block,
-        diagram: diag,
       };
 
       if (decomp) {

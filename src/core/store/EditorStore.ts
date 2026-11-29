@@ -73,8 +73,10 @@ export class EditorStore {
     this.draftTimer = setTimeout(() => this.flushDraft(), 300);
   }
 
-  public flushDraft(): void {
-    if (this.state.autosaveStatus !== 'saving' && this.state.autosaveStatus !== 'error') return;
+  public flushDraft(force = false): boolean {
+    if (!force && this.state.autosaveStatus !== 'saving' && this.state.autosaveStatus !== 'error') {
+      return this.state.autosaveStatus === 'saved';
+    }
     clearTimeout(this.draftTimer);
     const { project, activeDiagramId, hasUnsavedChanges } = this.state;
     try {
@@ -87,6 +89,7 @@ export class EditorStore {
       this.state.autosaveStatus = 'error';
     }
     this.notify();
+    return this.state.autosaveStatus === 'saved';
   }
 
   public markProjectSaved(): void {

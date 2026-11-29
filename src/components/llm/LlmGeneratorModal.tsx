@@ -49,6 +49,8 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
     mainPyCode,
     mainPyAst,
     astError,
+    staleGeneration,
+    draftSaveFailed,
     handleConfigChange,
     resetConfig,
     handleStartGeneration,
@@ -311,6 +313,16 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
             minHeight: 0,
           }}
         >
+          {staleGeneration && (
+            <div role="alert" style={{ color: '#92400e', background: '#fef3c7', padding: '8px 12px', borderRadius: '6px', marginBottom: '10px' }}>
+              Диаграмма изменилась после генерации. Показан сохранённый код предыдущей версии.
+            </div>
+          )}
+          {draftSaveFailed && (
+            <div role="alert" style={{ color: '#b91c1c', marginBottom: '10px' }}>
+              Не удалось сохранить генерацию в черновике. Скачайте main.py перед закрытием.
+            </div>
+          )}
           {/* TAB 1: PIPELINE TREE & DETAILS */}
           {activeTab === 'pipeline' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, minHeight: 0 }}>

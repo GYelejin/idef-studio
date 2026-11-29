@@ -214,6 +214,7 @@ const App: React.FC = () => {
 
       {llmOpen && (
         <LlmGeneratorModal
+          key={state.project.id}
           project={state.project}
           isOpen={llmOpen}
           onClose={() => setLlmOpen(false)}
