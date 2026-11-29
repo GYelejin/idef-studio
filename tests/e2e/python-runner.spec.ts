@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('runs a generated function in the browser with arguments, errors and cancellation', async ({ page }) => {
+test('runs a generated function and main.py in the browser', async ({ page }) => {
   await page.addInitScript(() => {
     const block = { x: 650, y: 350, width: 300, height: 180 };
     localStorage.setItem('idef0_project_v18', JSON.stringify({
@@ -27,7 +27,7 @@ test('runs a generated function in the browser with arguments, errors and cancel
     const content = prompt.includes('Код на проверку')
       ? '{"verdict":"PASS","issues":[]}'
       : childName
-        ? `def ${name}(value):\n    return ${childName}(value)`
+        ? `def ${name}(value, extra=""):\n    return ${childName}(value + extra if extra else value)`
         : `def ${name}(value):
     if value == "large":
         return list(range(120))
@@ -82,13 +82,30 @@ test('runs a generated function in the browser with arguments, errors and cancel
   await run.click();
   const panel = page.getByTestId('llm-block-panel');
   const result = panel.locator('.python-run-output pre');
-  const code = panel.locator('pre').filter({ hasText: /def .+\(value\):/u });
+  const code = panel.locator('pre').filter({ hasText: /def .+\(value, extra=/u });
   await expect(result).toContainText('119', { timeout: 15_000 });
   expect(await result.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
   expect(await code.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
   await code.scrollIntoViewIfNeeded();
   expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await expect(code).toBeInViewport();
+
+  await page.getByTestId('tab-mainpy').click();
+  await page.getByText('Запуск main.py', { exact: true }).click();
+  const stdin = page.getByLabel('Ввод программы');
+
+  await stdin.fill('ab');
+  await run.click();
+  await expect(alert).toContainText('EOFError', { timeout: 15_000 });
+
+  await stdin.fill('ab\ncd');
+  await run.click();
+  await expect(page.locator('.python-run-output pre')).toContainText('abcdabcd', { timeout: 15_000 });
+
+  await stdin.fill('ab\n\n');
+  await run.click();
+  await expect(page.locator('.python-run-output pre')).toContainText('abab', { timeout: 15_000 });
+  await expect(alert).toBeHidden();
 
   expect(requests).toBe(4);
 });

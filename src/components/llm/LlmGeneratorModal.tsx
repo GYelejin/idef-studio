@@ -670,7 +670,7 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
 
           {/* TAB 2: MAIN.PY */}
           {activeTab === 'mainpy' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0, overflowY: 'auto' }}>
               <div
                 style={{
                   display: 'flex',
@@ -737,14 +737,18 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                 </div>
               </div>
 
+              {mainPyCode && !isGenerating && !isTauriRuntime() && (
+                <PythonRunPanel mainPyCode={mainPyCode} />
+              )}
+
               <pre
                 style={{
-                  flex: 1,
+                  flex: '1 0 auto',
                   backgroundColor: '#0f172a',
                   color: '#e2e8f0',
                   padding: '14px',
                   borderRadius: '6px',
-                  overflow: 'auto',
+                  overflowX: 'auto',
                   fontFamily: 'Consolas, Monaco, "Courier New", monospace',
                   fontSize: '12px',
                   lineHeight: '1.5',

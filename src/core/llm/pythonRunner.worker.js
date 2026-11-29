@@ -1,7 +1,7 @@
 /* global self, URL, Response, importScripts */
 
 // This classic worker runs inside an iframe with an opaque origin and a network-blocking CSP.
-self.onmessage = async ({ data: { assets, code, functionName, args } }) => {
+self.onmessage = async ({ data: { assets, code, functionName, args, stdin } }) => {
   let stdout = '';
   let stderr = '';
   const append = (output, line) => {
@@ -34,15 +34,34 @@ self.onmessage = async ({ data: { assets, code, functionName, args } }) => {
     self.fetch = originalFetch;
     python.setStdout({ batched: (line) => { stdout = append(stdout, line); } });
     python.setStderr({ batched: (line) => { stderr = append(stderr, line); } });
-    python.setStdin({ stdin: () => null });
+    const lines = stdin?.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    let lineIndex = 0;
+    python.setStdin({
+      stdin: () => lineIndex < lines.length ? lines[lineIndex++].replace(/\r?\n$/, '') + '\n' : null,
+    });
 
     const response = self.postMessage.bind(self);
+    response({ started: true });
+    if (functionName === undefined) {
+      python.FS.writeFile('main.py', code);
+      python.runPython(`
+import runpy
+import sys
+try:
+    runpy.run_path("main.py", run_name="__main__")
+finally:
+    sys.stdout.flush()
+    sys.stderr.flush()
+`);
+      response({ completed: true, stdout, stderr });
+      return;
+    }
+
     const namespace = python.runPython('dict()');
     namespace.set('source', code);
     namespace.set('function_name', functionName);
     namespace.set('arguments_json', JSON.stringify(args));
 
-    response({ started: true });
     const result = python.runPython(`
 import json
 
@@ -57,7 +76,7 @@ except (TypeError, ValueError):
     rendered = repr(value)
 rendered[:16384] + ("\\n…" if len(rendered) > 16384 else "")
 `, { globals: namespace });
-    response({ result, stdout, stderr });
+    response({ completed: true, result, stdout, stderr });
   } catch (error) {
     self.postMessage({ error: String(error).slice(0, 16_384), stdout, stderr });
   }

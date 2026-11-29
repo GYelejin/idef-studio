@@ -4,11 +4,10 @@ import source from './pythonRunner.worker.js?raw';
 
 export type PythonArguments = unknown[] | Record<string, unknown>;
 
-interface PythonRunRequest {
-  code: string;
-  functionName: string;
-  args: PythonArguments;
-}
+export type PythonRunRequest = { code: string } & (
+  | { functionName: string; args: PythonArguments }
+  | { stdin: string }
+);
 
 export interface PythonRunResult {
   result?: string;
@@ -46,7 +45,7 @@ addEventListener('message', (event) => {
 }, { once: true });
 </script>`;
 
-export async function runPythonFunction(
+export async function runPython(
   request: PythonRunRequest,
   signal: AbortSignal,
   onStarted: () => void,
@@ -75,14 +74,14 @@ export async function runPythonFunction(
     };
 
     runSignal.addEventListener('abort', abort, { once: true });
-    channel.port1.onmessage = ({ data }: MessageEvent<PythonRunResult | { started: true }>) => {
+    channel.port1.onmessage = ({ data }: MessageEvent<(PythonRunResult & { completed?: true }) | { started: true }>) => {
       if (data && typeof data === 'object' && 'started' in data) {
         onStarted();
         return;
       }
       cleanup();
       if (!data || typeof data.stdout !== 'string' || typeof data.stderr !== 'string'
-        || (typeof data.result !== 'string' && typeof data.error !== 'string')) {
+        || (data.completed !== true && typeof data.error !== 'string')) {
         reject(new Error('Некорректный ответ среды Python.'));
         return;
       }
