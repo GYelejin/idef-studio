@@ -1,0 +1,46 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { EditorState } from '../../src/core/store/types';
+
+const diagramState = (page: Page) => page.evaluate(() => {
+  const { project, activeDiagramId } = (window as Window & { store: { getState(): EditorState } }).store.getState();
+  const diagram = project.diagrams.find(diagram => diagram.id === activeDiagramId)!;
+  const block = diagram.blocks.find(block => block.id === 'block-order')!;
+  const diagonal = diagram.arrows.filter(arrow => arrow.points.slice(1).some((point, index) =>
+    Math.abs(point.x - arrow.points[index].x) > 0.001 && Math.abs(point.y - arrow.points[index].y) > 0.001
+  )).map(arrow => arrow.id);
+  return { block, diagonal, arrows: diagram.arrows };
+});
+
+test('keeps connected arrows orthogonal after resizing block A2', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('btn-example').click();
+  await page.getByTestId('tree-node-A2').click();
+  const before = await diagramState(page);
+  expect(before.diagonal).toEqual([]);
+
+  await page.getByTestId('input-block-width').fill('255');
+  await page.getByTestId('input-block-height').fill('235');
+  const after = await diagramState(page);
+  expect(after.block).toMatchObject({ width: 255, height: 235 });
+  expect(after.diagonal).toEqual([]);
+  expect(after.arrows.map(({ id, source, target }) => [id, source.id, target.id])).toEqual(
+    before.arrows.map(({ id, source, target }) => [id, source.id, target.id])
+  );
+  const loop = after.arrows.find(arrow => arrow.id === 'flow-delivery-schedule')!;
+  expect(loop.points[0]).toEqual(loop.source.point);
+  expect(loop.points.at(-1)).toEqual(loop.target.point);
+  expect(loop.points[1].x).toBeGreaterThan(loop.points[0].x);
+
+  const handle = await page.getByTestId('resize-handle-block-order-nw').boundingBox();
+  expect(handle).not.toBeNull();
+  const x = handle!.x + handle!.width / 2;
+  const y = handle!.y + handle!.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 35, y - 45, { steps: 10 });
+  await page.mouse.up();
+  const dragged = await diagramState(page);
+  expect(dragged.block.width).toBeGreaterThan(after.block.width);
+  expect(dragged.block.height).toBeGreaterThan(after.block.height);
+  expect(dragged.diagonal).toEqual([]);
+});

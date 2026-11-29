@@ -1,5 +1,5 @@
-import { Arrow, Block, Junction } from "../../../types/idef0";
-import { generateLeaderPoints } from "../math";
+import { Arrow, Block, Junction, Point, Side } from "../../../types/idef0";
+import { generateLeaderPoints, isOrthogonal } from "../math";
 
 /**
  * Adjusts connected arrows when a functional block is resized via corner dragging or inspector dimensions.
@@ -102,32 +102,77 @@ export function adjustArrowOnBlockResize(
         pts[1].x = arrow.source.point.x;
       }
     }
-  } else if (n === 3) {
-    if (isTarget) {
-      if (arrow.target.side === 'top' || arrow.target.side === 'bottom') {
-        pts[1].x = arrow.target.point.x;
-      } else {
-        pts[1].y = arrow.target.point.y;
-      }
-    }
-    if (isSource) {
-      if (arrow.source.side === 'top' || arrow.source.side === 'bottom') {
-        pts[1].x = arrow.source.point.x;
-      } else {
-        pts[1].y = arrow.source.point.y;
-      }
-    }
-  } else if (n === 4) {
-    if (isSource) {
-      pts[1].y = pts[0].y;
-    }
-    if (isTarget) {
-      pts[2].y = pts[3].y;
-    }
+  } else {
+    if (isSource) alignEnd(pts, arrow.source.side, 0, 1);
+    if (isTarget) alignEnd(pts, arrow.target.side, n - 1, -1);
+  }
+
+  // A straight segment between two blocks may need new bends after a port moves.
+  // Keep the existing waypoints and repair only segments that became diagonal.
+  if (pts.some((point, index) => index > 0 && !isOrthogonal(pts[index - 1], point))) {
+    arrow.points = repairDiagonalSegments(pts, arrow.source.side, arrow.target.side, isSource, isTarget);
   }
 
   // Synchronize lightning leader if enabled
   if (arrow.showLeader && arrow.labelPos) {
     arrow.leaderPoints = generateLeaderPoints(arrow.labelPos, arrow.points);
   }
+}
+
+function isVertical(side: Side | undefined): boolean {
+  return side === 'top' || side === 'bottom';
+}
+
+function alignEnd(points: Point[], side: Side | undefined, end: number, step: 1 | -1): void {
+  const port = points[end];
+  const neighbor = points[end + step];
+  const along = isVertical(side) ? 'y' : 'x';
+  const across = along === 'x' ? 'y' : 'x';
+  neighbor[across] = port[across];
+
+  // If the enlarged block has overtaken the corner, move the first perpendicular
+  // segment as a unit so the arrow still leaves the correct side of the block.
+  if (!side) return;
+  const direction = side === 'left' || side === 'top' ? -1 : 1;
+  const previous = neighbor[along];
+  if ((previous - port[along]) * direction >= 0) return;
+
+  const limit = step === 1 ? points.length - 1 : 0;
+  for (let index = end + step; index !== limit && points[index][along] === previous; index += step) {
+    points[index][along] = port[along] + direction * 8;
+  }
+}
+
+function repairDiagonalSegments(
+  points: Point[],
+  sourceSide: Side | undefined,
+  targetSide: Side | undefined,
+  movedSource: boolean,
+  movedTarget: boolean
+): Point[] {
+  const repaired: Point[] = [points[0]];
+  for (let index = 1; index < points.length; index++) {
+    const previous = points[index - 1];
+    const point = points[index];
+    if (!isOrthogonal(previous, point)) {
+      const sourceVertical = isVertical(sourceSide);
+      const targetVertical = isVertical(targetSide);
+      if (points.length === 2 && sourceSide && targetSide && sourceVertical === targetVertical) {
+        if (sourceVertical) {
+          const y = (previous.y + point.y) / 2;
+          repaired.push({ x: previous.x, y }, { x: point.x, y });
+        } else {
+          const x = (previous.x + point.x) / 2;
+          repaired.push({ x, y: previous.y }, { x, y: point.y });
+        }
+      } else {
+        const horizontalFirst = (index === 1 && movedSource) ? !sourceVertical
+          : (index === points.length - 1 && movedTarget) ? targetVertical
+          : points[index + 1]?.x === point.x;
+        repaired.push(horizontalFirst ? { x: point.x, y: previous.y } : { x: previous.x, y: point.y });
+      }
+    }
+    repaired.push(point);
+  }
+  return repaired;
 }
