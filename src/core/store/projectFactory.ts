@@ -1,7 +1,8 @@
 import { Project } from '../../types/idef0';
+import { importProjectFromJson } from '../exporter';
 import { STORAGE_KEY } from './types';
 
-function createCleanProject(): Project {
+export function createCleanProject(): Project {
   return {
     id: `proj-${Date.now()}`,
     name: 'Закупочная деятельность предприятия',
@@ -32,19 +33,18 @@ function createCleanProject(): Project {
   };
 }
 
-export function createInitialProject(): Project {
-  if (typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.diagrams && parsed.diagrams.length > 0) {
-          return parsed;
-        }
-      } catch {
-        // Fallback to clean project
-      }
-    }
+export function readProjectDraft(): { project: Project; hasUnsavedChanges: boolean } | undefined {
+  try {
+    const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
+    if (!saved) return;
+    const draft = JSON.parse(saved);
+    const { project } = importProjectFromJson(draft?.project ? JSON.stringify(draft.project) : saved);
+    if (project) return { project, hasUnsavedChanges: draft?.hasUnsavedChanges === true };
+  } catch {
+    // Storage may be unavailable, or the draft may be corrupted.
   }
-  return createCleanProject();
+}
+
+export function createInitialProject(): Project {
+  return readProjectDraft()?.project ?? createCleanProject();
 }

@@ -82,6 +82,9 @@ export const Header: React.FC<HeaderProps> = ({
     setCreateModalOpen(true);
   };
 
+  const confirmReplace = () => !store.getState().hasUnsavedChanges
+    || window.confirm('Заменить текущий проект? Чтобы сохранить его отдельно, сначала сохраните JSON.');
+
   const handleSave = async () => {
     if (!project) return;
     const issues = activeDiag ? runIDEF0Linter(project, activeDiag.id) : [];
@@ -101,11 +104,16 @@ export const Header: React.FC<HeaderProps> = ({
     }
 
     try {
-      await saveFileNativeOrBrowser(
+      const json = exportProjectToJson({ ...project, activeDiagramId });
+      const saved = await saveFileNativeOrBrowser(
         `${project.name || 'idef0-project'}.json`,
-        new Blob([exportProjectToJson(project)], { type: 'application/json' }),
+        new Blob([json], { type: 'application/json' }),
         [{ name: 'JSON Project', extensions: ['json'] }]
       );
+      const current = store.getState();
+      if (saved && json === exportProjectToJson({ ...current.project, activeDiagramId: current.activeDiagramId })) {
+        store.markProjectSaved();
+      }
     } catch (error) {
       alert(`Не удалось сохранить проект: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -119,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({
       const buffer = await file.arrayBuffer();
       const res = await importProjectFromRsf(buffer, file.name);
       if (res.success && res.project) {
-        store.importProject(res.project);
+        if (confirmReplace()) store.importProject(res.project);
       } else {
         alert(`Ошибка при импорте .rsf: ${res.error}`);
       }
@@ -132,7 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
       const content = evt.target?.result as string;
       const res = importProjectFromJson(content);
       if (res.success && res.project) {
-        store.importProject(res.project);
+        if (confirmReplace()) store.importProject(res.project);
       } else {
         alert(`Ошибка при открытии проекта: ${res.error}`);
       }
@@ -183,14 +191,14 @@ export const Header: React.FC<HeaderProps> = ({
                 if (opened.bytes) {
                   const res = await importProjectFromRsf(opened.bytes, opened.name);
                   if (res.success && res.project) {
-                    store.importProject(res.project);
+                    if (confirmReplace()) store.importProject(res.project);
                   } else {
                     alert(`Ошибка при импорте .rsf: ${res.error}`);
                   }
                 } else if (opened.text !== undefined) {
                   const res = importProjectFromJson(opened.text);
                   if (res.success && res.project) {
-                    store.importProject(res.project);
+                    if (confirmReplace()) store.importProject(res.project);
                   } else {
                     alert(`Ошибка при открытии проекта: ${res.error}`);
                   }
@@ -232,7 +240,7 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
         <button
           className="btn-icon"
-          onClick={() => store.loadExample()}
+          onClick={() => { if (confirmReplace()) store.loadExample(); }}
           title="Загрузить эталонный пример IDEF0"
           data-testid="btn-example"
         >
@@ -464,6 +472,7 @@ export const Header: React.FC<HeaderProps> = ({
                   key={item.id}
                   data-testid={`example-item-${item.id}`}
                   onClick={() => {
+                    if (!confirmReplace()) return;
                     store.importProject(JSON.parse(JSON.stringify(item.project)));
                     setExamplesOpen(false);
                   }}

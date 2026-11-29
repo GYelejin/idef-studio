@@ -12,7 +12,8 @@ export interface EditorState {
   pan: Point;
   history: Project[];
   redoStack: Project[];
-  autosaveStatus: 'saved' | 'saving';
+  autosaveStatus: 'unsaved' | 'saved' | 'saving' | 'error';
+  hasUnsavedChanges: boolean;
   leftPanelOpen: boolean;
   rightPanelOpen: boolean;
   bottomPanelOpen?: boolean;

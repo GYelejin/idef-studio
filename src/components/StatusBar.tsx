@@ -19,6 +19,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   isDiagnosticsOpen,
 }) => {
   const { project, activeDiagramId, autosaveStatus } = state;
+  const autosaveLabel = {
+    saved: 'Черновик сохранён',
+    saving: 'Сохранение черновика…',
+    unsaved: 'Черновик не сохранён',
+    error: 'Не удалось сохранить черновик',
+  }[autosaveStatus];
   const diagrams = project?.diagrams || [];
   const diag = diagrams.find((d: Diagram) => d.id === activeDiagramId);
   const issues = project && diag ? runIDEF0Linter(project, diag.id) : [];
@@ -121,7 +127,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         </div>
         <div className="status-item" data-testid="status-autosave">
           <span className={`status-badge ${autosaveStatus === 'saved' ? 'success' : 'warning'}`}>
-            {autosaveStatus === 'saved' ? 'Сохранено' : 'Сохранение...'}
+            {autosaveLabel}
           </span>
         </div>
       </div>

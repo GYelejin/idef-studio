@@ -31,6 +31,24 @@ const App: React.FC = () => {
     return () => unsub();
   }, []);
 
+  useEffect(() => {
+    const flush = () => store.flushDraft();
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      flush();
+      const current = store.getState();
+      if (current.hasUnsavedChanges && current.autosaveStatus === 'error') {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', beforeUnload);
+    };
+  }, []);
+
   // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

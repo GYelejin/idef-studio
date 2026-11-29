@@ -1,4 +1,4 @@
-import { Diagram, Project } from '../types/idef0';
+import { Diagram, Point, Project } from '../types/idef0';
 import { pointsToSvgPath, getRenderPointsForArrow, getBlockCode, getTunnelParenthesisPath } from './geometry';
 
 function escapeXml(unsafe: string): string {
@@ -230,26 +230,42 @@ export function importProjectFromJson(jsonString: string): { success: boolean; p
       return { success: false, error: 'Файл не содержит валидный JSON объект' };
     }
 
-    if (!data.id || !data.name || !Array.isArray(data.diagrams)) {
+    if (typeof data.id !== 'string' || !data.id || typeof data.name !== 'string' || !Array.isArray(data.diagrams)) {
       return { success: false, error: 'Отсутствуют обязательные системные поля проекта (id, name, diagrams)' };
     }
 
-    // Validate diagrams
+    if (data.diagrams.length === 0) {
+      return { success: false, error: 'Проект не содержит диаграмм' };
+    }
+
+    const isPoint = (point: Point | undefined | null) =>
+      !!point && Number.isFinite(point.x) && Number.isFinite(point.y);
     const diagramIds = new Set<string>();
     for (const diag of data.diagrams) {
-      if (!diag.id || !diag.code || !Array.isArray(diag.blocks) || !Array.isArray(diag.arrows)) {
-        return { success: false, error: `Диаграмма ${diag.id || 'неизвестная'} имеет поврежденную структуру` };
+      if (!diag || typeof diag.id !== 'string' || !diag.id || typeof diag.code !== 'string' || !diag.code
+        || !Array.isArray(diag.blocks) || !Array.isArray(diag.arrows)) {
+        return { success: false, error: `Диаграмма ${diag?.id || 'неизвестная'} имеет поврежденную структуру` };
       }
       if (diagramIds.has(diag.id)) {
         return { success: false, error: `Обнаружен дубликат идентификатора диаграммы: ${diag.id}` };
       }
       diagramIds.add(diag.id);
 
-      // Validate blocks
+      diag.title ??= diag.code;
+      diag.parentBlockId ??= null;
+      diag.junctions ??= [];
+      if (typeof diag.title !== 'string' || !Array.isArray(diag.junctions)
+        || diag.junctions.some((junction: Diagram['junctions'][number]) =>
+          !junction || typeof junction.id !== 'string' || !isPoint(junction.point)
+          || !Array.isArray(junction.childArrowIds))) {
+        return { success: false, error: `Диаграмма ${diag.code} имеет поврежденную структуру` };
+      }
+
       const blockIds = new Set<string>();
       for (const block of diag.blocks) {
-        if (!block.id || typeof block.x !== 'number' || typeof block.y !== 'number' || typeof block.width !== 'number' || typeof block.height !== 'number') {
-          return { success: false, error: `Блок ${block.id || 'неизвестный'} содержит некорректные координаты` };
+        if (!block || typeof block.id !== 'string' || !block.id || !isPoint(block)
+          || !Number.isFinite(block.width) || !Number.isFinite(block.height)) {
+          return { success: false, error: `Блок ${block?.id || 'неизвестный'} содержит некорректные координаты` };
         }
         if (blockIds.has(block.id)) {
           return { success: false, error: `Обнаружен дубликат блока: ${block.id} на диаграмме ${diag.code}` };
@@ -257,14 +273,22 @@ export function importProjectFromJson(jsonString: string): { success: boolean; p
         blockIds.add(block.id);
       }
 
-      // Validate arrows
+      for (const block of diag.blocks) {
+        if (typeof block.name !== 'string' || !Number.isInteger(block.nodeNumber)) {
+          return { success: false, error: `Блок ${block.id} имеет некорректное название или номер` };
+        }
+      }
+
       for (const arrow of diag.arrows) {
-        if (!arrow.id || !arrow.source || !arrow.target || !Array.isArray(arrow.points) || arrow.points.length < 2) {
-          return { success: false, error: `Стрелка ${arrow.id || 'неизвестная'} содержит поврежденные сегменты` };
+        if (!arrow || typeof arrow.id !== 'string' || typeof arrow.label !== 'string'
+          || !isPoint(arrow.source?.point) || !isPoint(arrow.target?.point)
+          || !Array.isArray(arrow.points) || arrow.points.length < 2 || !arrow.points.every(isPoint)) {
+          return { success: false, error: `Стрелка ${arrow?.id || 'неизвестная'} содержит поврежденные данные` };
         }
       }
     }
 
+    if (!diagramIds.has(data.activeDiagramId)) data.activeDiagramId = data.diagrams[0].id;
     return { success: true, project: data as Project };
   } catch (err: unknown) {
     return { success: false, error: `Ошибка синтаксического анализа JSON: ${err instanceof Error ? err.message : String(err)}` };
