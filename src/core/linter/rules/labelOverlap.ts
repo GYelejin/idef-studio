@@ -16,7 +16,7 @@ export const labelOverlapRule: LinterRule = {
     if (!diagram.arrows || diagram.arrows.length === 0) return issues;
 
     for (const arrow of diagram.arrows) {
-      if (!arrow.label || !arrow.label.trim() || !arrow.points || arrow.points.length < 2) {
+      if (arrow.showLabel === false || !arrow.label || !arrow.label.trim() || !arrow.points || arrow.points.length < 2) {
         continue;
       }
 

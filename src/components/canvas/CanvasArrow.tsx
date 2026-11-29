@@ -158,7 +158,7 @@ const CanvasArrow: React.FC<CanvasArrowProps> = ({
       )}
 
       {/* Arrow Label */}
-      {arrow.label && editingArrowId !== arrow.id && (
+      {arrow.label && arrow.showLabel !== false && editingArrowId !== arrow.id && (
         <text
           className={`flow-label ${isSelected ? 'selected' : ''}`}
           x={labelX}

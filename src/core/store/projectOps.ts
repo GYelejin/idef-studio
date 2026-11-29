@@ -58,7 +58,7 @@ export const ProjectOps = {
       try {
         proj = JSON.parse(projOrJson);
       } catch {
-        console.warn('[Import Error] Некорректный JSON проекта');
+        console.warn('[Import Error] Не удалось прочитать данные проекта IDEF0 Studio');
         return false;
       }
     } else {

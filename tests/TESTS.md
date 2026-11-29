@@ -2502,7 +2502,7 @@ issues.filter(i => i.severity === 'error').length === 0.
 2. Проверить результат.
 
 #### Ожидаемый результат:
-success === false, ошибка 'Файл не содержит валидный JSON объект'.
+success === false, ошибка 'В файле нет данных проекта IDEF0 Studio'.
 
 ---
 

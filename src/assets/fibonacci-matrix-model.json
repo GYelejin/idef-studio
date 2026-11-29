@@ -141,7 +141,7 @@
         },
         {
           "id": "flow-a0-generator",
-          "label": "Генератор\nслучайных чисел",
+          "label": "Генератор случайных чисел",
           "source": {
             "type": "border",
             "side": "bottom",
@@ -296,8 +296,8 @@
             }
           ],
           "labelPos": {
-            "x": 245,
-            "y": 310
+            "x": 210,
+            "y": 277
           }
         },
         {
@@ -468,7 +468,7 @@
         },
         {
           "id": "flow-a1-generator",
-          "label": "Генератор\nслучайных чисел",
+          "label": "Генератор случайных чисел",
           "source": {
             "type": "border",
             "side": "bottom",
@@ -504,6 +504,86 @@
             "x": 630,
             "y": 780
           }
+        },
+        {
+          "id": "flow-a1-8",
+          "label": "Правила заполнения матрицы",
+          "source": {
+            "type": "border",
+            "side": "top",
+            "point": {
+              "x": 390,
+              "y": 40
+            }
+          },
+          "target": {
+            "type": "block",
+            "id": "block-a3-fill-matrix",
+            "side": "top",
+            "point": {
+              "x": 835,
+              "y": 410
+            }
+          },
+          "role": "control",
+          "points": [
+            {
+              "x": 390,
+              "y": 40
+            },
+            {
+              "x": 390,
+              "y": 68
+            },
+            {
+              "x": 835,
+              "y": 68
+            },
+            {
+              "x": 835,
+              "y": 410
+            }
+          ],
+          "labelPos": {
+            "x": 520,
+            "y": 60
+          }
+        },
+        {
+          "id": "flow-a1-9",
+          "label": "",
+          "source": {
+            "type": "junction",
+            "id": "junction-flow-a1-9",
+            "point": {
+              "x": 835,
+              "y": 384
+            }
+          },
+          "target": {
+            "type": "block",
+            "id": "block-a1-create-matrix",
+            "side": "top",
+            "point": {
+              "x": 425,
+              "y": 470
+            }
+          },
+          "role": "control",
+          "points": [
+            {
+              "x": 835,
+              "y": 384
+            },
+            {
+              "x": 425,
+              "y": 384
+            },
+            {
+              "x": 425,
+              "y": 470
+            }
+          ]
         }
       ],
       "junctions": [
@@ -517,6 +597,18 @@
           "parentArrowId": "flow-a1-size-stem",
           "childArrowIds": [
             "flow-a1-size-to-a2"
+          ]
+        },
+        {
+          "id": "junction-flow-a1-9",
+          "type": "branch",
+          "point": {
+            "x": 835,
+            "y": 384
+          },
+          "parentArrowId": "flow-a1-8",
+          "childArrowIds": [
+            "flow-a1-9"
           ]
         }
       ]
@@ -639,7 +731,7 @@
         },
         {
           "id": "flow-a3-generator",
-          "label": "Генератор\nслучайных чисел",
+          "label": "Генератор случайных чисел",
           "source": {
             "type": "border",
             "side": "bottom",
@@ -726,7 +818,7 @@
         },
         {
           "id": "flow-a3-get-num-pos",
-          "label": "Получение числа\nи позиции",
+          "label": "Получение числа и позиции",
           "source": {
             "type": "block",
             "id": "block-a32-check-pos",
@@ -878,7 +970,7 @@
         },
         {
           "id": "flow-a3-matrix-out",
-          "label": "Матрица\nзаполненная\nчислами\nФибоначчи",
+          "label": "Матрица заполненная числами\nФибоначчи",
           "source": {
             "type": "block",
             "id": "block-a33-put-num",
@@ -914,9 +1006,146 @@
             "x": 1250,
             "y": 500
           }
+        },
+        {
+          "id": "flow-a3-9",
+          "label": "Правила заполнения матрицы",
+          "source": {
+            "type": "border",
+            "side": "top",
+            "point": {
+              "x": 320,
+              "y": 40
+            }
+          },
+          "target": {
+            "type": "block",
+            "id": "block-a33-put-num",
+            "side": "top",
+            "point": {
+              "x": 990,
+              "y": 530
+            }
+          },
+          "role": "control",
+          "points": [
+            {
+              "x": 320,
+              "y": 40
+            },
+            {
+              "x": 320,
+              "y": 68
+            },
+            {
+              "x": 990,
+              "y": 68
+            },
+            {
+              "x": 990,
+              "y": 530
+            }
+          ],
+          "labelPos": {
+            "x": 562,
+            "y": 60
+          }
+        },
+        {
+          "id": "flow-a3-10",
+          "label": "",
+          "source": {
+            "type": "junction",
+            "id": "junction-flow-a3-10",
+            "point": {
+              "x": 355,
+              "y": 68
+            }
+          },
+          "target": {
+            "type": "block",
+            "id": "block-a31-get-pos",
+            "side": "top",
+            "point": {
+              "x": 355,
+              "y": 430
+            }
+          },
+          "role": "control",
+          "points": [
+            {
+              "x": 355,
+              "y": 68
+            },
+            {
+              "x": 355,
+              "y": 430
+            }
+          ]
+        },
+        {
+          "id": "flow-a3-11",
+          "label": "",
+          "source": {
+            "type": "junction",
+            "id": "junction-flow-a3-11",
+            "point": {
+              "x": 990,
+              "y": 504
+            }
+          },
+          "target": {
+            "type": "block",
+            "id": "block-a32-check-pos",
+            "side": "top",
+            "point": {
+              "x": 590,
+              "y": 530
+            }
+          },
+          "role": "control",
+          "points": [
+            {
+              "x": 990,
+              "y": 504
+            },
+            {
+              "x": 590,
+              "y": 504
+            },
+            {
+              "x": 590,
+              "y": 530
+            }
+          ]
         }
       ],
-      "junctions": []
+      "junctions": [
+        {
+          "id": "junction-flow-a3-10",
+          "type": "branch",
+          "point": {
+            "x": 355,
+            "y": 68
+          },
+          "parentArrowId": "flow-a3-9",
+          "childArrowIds": [
+            "flow-a3-10"
+          ]
+        },
+        {
+          "id": "junction-flow-a3-11",
+          "type": "branch",
+          "point": {
+            "x": 990,
+            "y": 504
+          },
+          "parentArrowId": "flow-a3-9",
+          "childArrowIds": [
+            "flow-a3-11"
+          ]
+        }
+      ]
     }
   ]
 }

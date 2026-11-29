@@ -8,7 +8,7 @@
  * Действия:
  *   1. Вызвать importProjectFromJson.
  *   2. Проверить результат.
- * Ожидаемый результат: success === false, ошибка 'Файл не содержит валидный JSON объект'.
+ * Ожидаемый результат: success === false, ошибка 'В файле нет данных проекта IDEF0 Studio'.
  */
 
 import { describe, it, expect } from 'bun:test';
@@ -18,6 +18,12 @@ describe('ТЕСТ №191: Отклонение не-объекта IO-05', () =
   it('отклоняет примитивные значения JSON', () => {
     const res = importProjectFromJson('12345');
     expect(res.success).toBe(false);
-    expect(res.error).toBeDefined();
+    expect(res.error).toBe('В файле нет данных проекта IDEF0 Studio');
+  });
+
+  it('выводит понятное сообщение при невозможности прочитать файл проекта', () => {
+    const res = importProjectFromJson('{ недопустимое содержимое');
+    expect(res.success).toBe(false);
+    expect(res.error).toBe('Не удалось прочитать файл проекта IDEF0 Studio');
   });
 });
