@@ -51,14 +51,17 @@ export function supportsInteractivePython(): boolean {
   return 'Suspending' in WebAssembly && 'promising' in WebAssembly;
 }
 
-interface PythonInput { input: string; stdout: string; stderr: string }
-type PythonRunMessage = (PythonRunResult & { completed?: true }) | { started: true } | PythonInput;
+type PythonOutput = Pick<PythonRunResult, 'stdout' | 'stderr'>;
+interface PythonInput extends PythonOutput { input: string }
+type PythonRunMessage = (PythonRunResult & { completed?: true }) | { started: true } | PythonInput
+  | (PythonOutput & { inputAccepted: true });
 
 export async function runPython(
   request: PythonRunRequest,
   signal: AbortSignal,
   onStarted: () => void,
   onInput?: (input: PythonInput, reply: (answer: string) => void) => void,
+  onInputAccepted?: (output: PythonOutput) => void,
 ): Promise<PythonRunResult> {
   const timeoutMs = 20_000;
   const startedAt = performance.now();
@@ -102,6 +105,12 @@ export async function runPython(
     channel.port1.onmessage = ({ data }: MessageEvent<PythonRunMessage>) => {
       if (data && typeof data === 'object' && 'started' in data) {
         onStarted();
+        return;
+      }
+      if (data && typeof data === 'object' && 'inputAccepted' in data) {
+        if (data.inputAccepted === true && typeof data.stdout === 'string' && typeof data.stderr === 'string') {
+          onInputAccepted?.({ stdout: data.stdout.slice(0, 16_384), stderr: data.stderr.slice(0, 16_384) });
+        }
         return;
       }
       if (onInput && data && typeof data === 'object' && 'input' in data) {

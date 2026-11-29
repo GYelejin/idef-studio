@@ -119,6 +119,18 @@ test('runs a generated function and main.py in the browser', async ({ page }) =>
   await expect(alert).toHaveText('Запуск остановлен.');
   await expect(first).toBeHidden();
 
+  await run.click();
+  await first.fill('lo');
+  await first.press('Enter');
+  await second.fill('op');
+  await second.press('Enter');
+  const terminal = page.locator('.python-run-output pre').filter({ hasText: 'op' });
+  await expect(terminal).toContainText(/Введите значение для extra: op/);
+  await page.clock.fastForward(21_000);
+  await expect(alert).toContainText('После получения ввода программа не завершилась');
+  await expect(terminal).toContainText(/Введите значение для extra: op/);
+  await expect(second).toBeHidden();
+
   await page.evaluate(() => Reflect.deleteProperty(WebAssembly, 'Suspending'));
   await page.getByTestId('tab-pipeline').click();
   await page.getByTestId('tab-mainpy').click();
