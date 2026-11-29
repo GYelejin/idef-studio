@@ -289,6 +289,10 @@ export const ArrowEndpointOps = {
     if (!diag) return false;
     const arrow = diag.arrows.find(a => a.id === arrowId);
     if (!arrow) return false;
+    const parts = key.split(':');
+    const [type, id, sideKey] = parts;
+    if (type === 'block' && (!diag.blocks.some(block => block.id === id)
+      || (endType === 'source' ? sideKey !== 'right' : !['left', 'top', 'bottom'].includes(sideKey)))) return false;
 
     HistoryOps.pushHistory(state);
 
@@ -329,9 +333,6 @@ export const ArrowEndpointOps = {
       
       return true;
     }
-
-    const parts = key.split(':');
-    const type = parts[0];
 
     if (type === 'border') {
       if (endType === 'source' && arrow.source.type === 'junction' && arrow.source.id) {
