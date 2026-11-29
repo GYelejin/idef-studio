@@ -29,6 +29,8 @@ test('runs a generated function in the browser with arguments, errors and cancel
       : childName
         ? `def ${name}(value):\n    return ${childName}(value)`
         : `def ${name}(value):
+    if value == "large":
+        return list(range(120))
     if value == "missing":
         import package_that_does_not_exist
     if value == "loop":
@@ -76,5 +78,17 @@ test('runs a generated function in the browser with arguments, errors and cancel
   await args.fill('[15]');
   await run.click();
   await expect(page.getByText('30', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await args.fill('["large"]');
+  await run.click();
+  const panel = page.getByTestId('llm-block-panel');
+  const result = panel.locator('.python-run-output pre');
+  const code = panel.locator('pre').filter({ hasText: /def .+\(value\):/u });
+  await expect(result).toContainText('119', { timeout: 15_000 });
+  expect(await result.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+  expect(await code.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+  await code.scrollIntoViewIfNeeded();
+  expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(code).toBeInViewport();
+
   expect(requests).toBe(4);
 });

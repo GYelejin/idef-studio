@@ -447,7 +447,10 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
 
                 {/* Right: Selected Block Panel */}
                 <div
+                  data-testid="llm-block-panel"
                   style={{
+                    minHeight: 0,
+                    minWidth: 0,
                     background: '#ffffff',
                     border: '1px solid #e2e8f0',
                     borderRadius: '8px',
@@ -612,7 +615,7 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                       )}
 
                       {/* Code Area */}
-                      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                      <div style={{ flex: '1 0 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                         {selectedTask.generatedCode ? (
                           <pre
                             style={{
@@ -621,7 +624,7 @@ const LlmGeneratorModal: React.FC<LlmGeneratorModalProps> = ({
                               color: '#f8fafc',
                               padding: '12px',
                               borderRadius: '6px',
-                              overflow: 'auto',
+                              overflowX: 'auto',
                               fontFamily: 'Consolas, Monaco, "Courier New", monospace',
                               fontSize: '12px',
                               lineHeight: '1.4',
