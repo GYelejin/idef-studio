@@ -442,6 +442,7 @@ test("assembles complete canonical IDEF0 model from scratch via drag-and-drop", 
   // Export JSON and verify schema
   const fullProject = await page.evaluate(() => (window as any).store.getState().project);
   const exportPath = path.resolve("./recordings/exported-canonical-model.json");
+  fs.mkdirSync(path.dirname(exportPath), { recursive: true });
   fs.writeFileSync(exportPath, JSON.stringify(fullProject, null, 2), "utf-8");
   console.log(`Saved exported project JSON to: ${exportPath}`);
 
