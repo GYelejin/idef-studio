@@ -4,6 +4,9 @@
  * Usage:
  *   bun run benchmark -- --dry-run         # Offline structural & traversal benchmark on all 16 models
  *   LLM_API_KEY=... bun run benchmark      # Live LLM generation + stateless verification benchmark
+ *   bun run benchmark --icom-controls --dry-run                         # List bundled test blocks
+ *   bun run benchmark --icom-controls                                   # Live run with manual review
+ *   bun run benchmark --icom-controls=path/to/model.rsf                 # Use a different RSF
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -18,6 +21,7 @@ import {
   validatePythonStructure,
 } from '../src/core/llm/client';
 import { DEFAULT_LLM_CONFIG, LlmConfig } from '../src/core/llm/types';
+import { runControlBenchmark } from './benchmark-icom-controls';
 
 function loadAllProjectModels(): { name: string; project: Project }[] {
   const models: { name: string; project: Project }[] = [];
@@ -227,6 +231,26 @@ async function runComparison(config: LlmConfig, models: { name: string; project:
 }
 
 async function runBenchmark() {
+  const config: LlmConfig = {
+    ...DEFAULT_LLM_CONFIG,
+    apiUrl: process.env.LLM_API_URL || process.env.VITE_LLM_API_URL || DEFAULT_LLM_CONFIG.apiUrl,
+    apiKey: process.env.LLM_API_KEY || process.env.VITE_LLM_API_KEY || '',
+    model: process.env.LLM_MODEL || process.env.VITE_LLM_MODEL || DEFAULT_LLM_CONFIG.model,
+    verifierApiUrl: process.env.VERIFIER_API_URL || undefined,
+    verifierApiKey: process.env.VERIFIER_API_KEY || undefined,
+    verifierModel: process.env.VERIFIER_MODEL || undefined,
+  };
+
+  const controlsFlag = '--icom-controls';
+  const rsfArgument = process.argv.find((arg) => arg === controlsFlag || arg.startsWith(controlsFlag + '='));
+  if (rsfArgument) {
+    const rsf = rsfArgument === controlsFlag
+      ? path.join(import.meta.dir, 'fixtures', 'sortirovki.rsf')
+      : rsfArgument.slice(controlsFlag.length + 1);
+    await runControlBenchmark(rsf, config, process.argv.includes('--dry-run'));
+    return;
+  }
+
   const dryRun = process.argv.includes('--dry-run') || (!process.env.LLM_API_KEY && !process.env.VITE_LLM_API_KEY);
   const compare = process.argv.includes('--compare');
   const resume = process.argv.includes('--resume');
@@ -263,15 +287,6 @@ async function runBenchmark() {
     }
   }
 
-  const config: LlmConfig = {
-    ...DEFAULT_LLM_CONFIG,
-    apiUrl: process.env.LLM_API_URL || process.env.VITE_LLM_API_URL || DEFAULT_LLM_CONFIG.apiUrl,
-    apiKey: process.env.LLM_API_KEY || process.env.VITE_LLM_API_KEY || '',
-    model: process.env.LLM_MODEL || process.env.VITE_LLM_MODEL || DEFAULT_LLM_CONFIG.model,
-    verifierApiUrl: process.env.VERIFIER_API_URL || undefined,
-    verifierApiKey: process.env.VERIFIER_API_KEY || undefined,
-    verifierModel: process.env.VERIFIER_MODEL || undefined,
-  };
 
   if (compare && !dryRun) {
     await runComparison(config, models, resume);

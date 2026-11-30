@@ -284,7 +284,21 @@ export async function generateAndVerifyFunctionInChat(
   maxRepairs = 3,
   checkStructure: (code: string, task: BlockGenerationTask) => VerificationResult | Promise<VerificationResult> = validatePythonStructure
 ): Promise<{ code: string; verified: boolean; issues: string[]; repairAttempts: number }> {
-  let code = await generateFunctionInChat(config, task, taskIndex, totalTasks, history, signal);
+  const code = await generateFunctionInChat(config, task, taskIndex, totalTasks, history, signal);
+  return verifyAndRepairFunctionInChat(config, task, code, history, signal, maxRepairs, checkStructure);
+}
+
+/** Check and repair the candidate stored as the last assistant message. */
+export async function verifyAndRepairFunctionInChat(
+  config: LlmConfig,
+  task: BlockGenerationTask,
+  code: string,
+  history: ChatMessage[],
+  signal?: AbortSignal,
+  maxRepairs = 3,
+  checkStructure: (code: string, task: BlockGenerationTask) => VerificationResult | Promise<VerificationResult> = validatePythonStructure,
+  onAudit?: (audit: VerificationResult) => void
+): Promise<{ code: string; verified: boolean; issues: string[]; repairAttempts: number }> {
   let repairAttempts = 0;
 
   for (let attempt = 0; attempt <= maxRepairs; attempt++) {
@@ -311,6 +325,7 @@ export async function generateAndVerifyFunctionInChat(
     }
 
     const audit = await verifyFunctionStateless(config, task, code, signal);
+    onAudit?.(audit);
     if (audit.passed || attempt === maxRepairs) {
       return { code, verified: audit.passed, issues: audit.issues, repairAttempts };
     }
