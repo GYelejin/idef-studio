@@ -292,6 +292,14 @@ On five software models (73 blocks), the IDEF0 approach was compared with monoli
 
 As Table V shows, all approaches achieved 100% syntax validity (`ast.parse` 5/5), but the monolithic approaches omitted functions even under the no-stub criterion. M-ZS implemented only 1/9 functions in `triangle-radii-optimizer` and 23/32 (71.9%) in the largest system, `schedule-management-system` (32 blocks, 10 diagrams), while M-CoT implemented 24/32 (75.0%) in that system. Two-agent IDEF0 generation reached 93.2% (68/73) overall and 100.0% (32/32) on the 32-block system. Its only deficit (5/8 on `plane-points-bisector`, marked with an asterisk) was due to the stricter semantic checks on underspecified flows.
 
+== Checking Compliance with IDEF0 Controls
+
+The experiment used an IDEF0 functional model called “Data Sorting.” It consists of two sequential blocks. The first (A1) takes an array of strings and sorts them in ascending order by the sum of the digits in each string. The second (A2) takes the output of A1 and sorts the strings in ascending order by their first letter. The control arrow for A1 specifies bubble sort, and the control arrow for A2 specifies insertion sort.
+
+Both generation and verification used `korolev-k5`. The verifier received the code without the generation history. The generator implemented both algorithms on the first attempt, and the verifier accepted both functions. The explicit implementations were then replaced with calls to `sorted()` while preserving the function signatures and sort keys. For each block, the outputs were checked for agreement on five inputs, including cases with equal sort keys.
+
+The verifier rejected both substitutions. In each case, it identified the use of `sorted()` in place of the specified algorithm. After receiving the feedback, the generator restored the required algorithm in one attempt per block. Code inspection confirmed that the algorithms had been restored, and rerunning the same inputs confirmed that the outputs still matched. The verifier accepted both repaired functions.
+
 = Discussion and Threats to Validity
 
 == Human-in-the-Loop
