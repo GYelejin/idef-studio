@@ -3,7 +3,7 @@
 #show: ieee.with(
   title: [Software Code Generation Using IDEF0 Functional Diagrams and Large Language Models],
   abstract: [
-    Large language models (LLMs) are effective at synthesizing isolated functions, but a single prompt for a multi-module program often leads to inconsistent interfaces, altered signatures, and broken inter-module links. We present IDEF0 Studio, a visual modeling and code synthesis environment that uses IDEF0 diagrams as a formal architectural framework for step-by-step Python generation. The environment maps Input–Control–Output–Mechanism (ICOM) flows to pure-function contracts, validates diagrams with eight lint rules, and traverses the decomposition tree bottom-up. For each block, a Generator Agent works in a shared conversation. The generated code undergoes deterministic AST analysis in a Pyodide Web Worker and semantic audit by an isolated Verifier Agent with no generation history, with up to three repair iterations. Individual functions and assembled `main.py` programs can be tested in an isolated Python sandbox. Offline checks on 16 models (55 diagrams, 158 blocks, 474 ICOM ports) and 481 unit tests confirmed 100.0% assembly. In the live `korolev-k5` experiment, all 16 files passed `ast.parse`. Repair raised the share of verified blocks from 60.8% (96/158) to 91.1% (144/158). On 11 fully annotated models, 99.1% (115/116) passed, with 0.41 repair iterations per block. On five software systems (73 blocks), IDEF0 achieved 93.2% completeness compared with 76.7% for monolithic Zero-Shot and 84.9% for Chain-of-Thought, and reached 100.0% on the 32-block system.
+    Large language models (LLMs) are effective at synthesizing isolated functions, but a single prompt for a multi-module program often leads to inconsistent interfaces, altered signatures, and broken inter-module links. We present IDEF0 Studio, a visual modeling and code synthesis environment that uses IDEF0 diagrams as a formal architectural framework for step-by-step Python generation. The environment maps Input–Control–Output–Mechanism (ICOM) flows to pure-function contracts, validates diagrams with eight lint rules, and traverses the decomposition tree bottom-up. For each block, a Generator Agent works in a shared conversation. The generated code undergoes deterministic AST analysis in a Pyodide Web Worker and semantic audit by an isolated Verifier Agent with no generation history, with up to three repair iterations. Individual functions and assembled `main.py` programs can be tested in an isolated Python sandbox. Offline checks on 16 models (55 diagrams, 158 blocks, 474 ICOM ports) and 481 unit tests confirmed 100.0% assembly. In the command-line experiment (`korolev-k5`), all 16 assembled files passed the `ast.parse` syntax check. On the first attempt, 60.8% of blocks (96/158) passed the structural check and LLM audit. After the repair loop, 91.1% (144/158) passed. On the 11 fully annotated models, 99.1% of blocks (115/116) passed, with 0.41 repair iterations per block. On five software systems (73 blocks), IDEF0 achieved 93.2% completeness compared with 76.7% for monolithic Zero-Shot and 84.9% for Chain-of-Thought, and reached 100.0% on the 32-block system.
   ],
   authors: (
     (
@@ -99,7 +99,7 @@ $ sigma(A_i) = [sigma(A_(i,1)), sigma(A_(i,2)), dots, sigma(A_(i,k)), A_i]. $
 
 = IDEF0 Studio Architecture and Two-Agent Pipeline
 
-== Visual Editor, Import, and Eight-Rule Linter
+== Visual Editor, Import, and Linter
 
 IDEF0 Studio runs on the web and desktop using React, TypeScript, and Tauri. It supports native OS file dialogs and diagram export to SVG, PNG, and ZIP. Figures 1 and 2 show the workspace with the A-0 context diagram and A0 decomposition.
 
@@ -111,7 +111,7 @@ Model quality is checked at three levels:
 
 + Interactive topology validation: magnetic snapping prevents invalid ICOM connections, including input into the right face, output from the left, top, or bottom face, and direct boundary-to-boundary arrows. The orthogonal router avoids block interiors, rounds corners with arcs, and keeps branch and merge nodes synchronized during edits.
 + Ramus `.rsf` import: the parser restores the hierarchy, blocks, flows, tunneling, and geometry from XML coordinate tables or the legacy `F_VISUAL_DATA` field.
-+ Modular linter (`LinterRegistry`): the editor checks diagrams against eight rules of RD IDEF0–2000 / FIPS 183 (Table I) in real time and displays diagnostics in the tree, status bar, and diagnostics panel.
++ Modular linter (`LinterRegistry`): the editor checks diagrams against nine rules of RD IDEF0–2000 / FIPS 183 (Table I) in real time and displays diagnostics in the tree, status bar, and diagnostics panel.
 
 #figure(
   table(
@@ -126,6 +126,7 @@ Model quality is checked at three levels:
     [FR-LINT-06], [Semantics], [Error], [Connectivity: no dangling or through arrows],
     [FR-LINT-07], [Geometry], [Warning], [Arrows do not overlap labels],
     [FR-LINT-08], [Semantics], [Warning], [Required arrow label, possibly inherited from the trunk],
+    [FR-LINT-09], [Syntax], [Error], [Unique functional block numbers within each diagram],
   ),
   caption: [Built-in static lint rules in IDEF0 Studio],
 )
@@ -256,7 +257,7 @@ Table III shows the live run on all 16 models. All 16 assembled `main.py` files 
 
 == Effect of ICOM Annotation Completeness
 
-Analysis of the 14 warnings showed a clear association with diagram completeness (Table IV). Five imported `.rsf` models, marked with an asterisk, had incomplete or unlabeled inter-block flows in the experimental snapshot (42 blocks) and accounted for 92.9% (13/14) of warnings and 58.4% (66/113) of repair attempts. On the 11 fully annotated models (40 diagrams, 116 blocks), 99.1% (115/116) passed verification and repair costs were 3.8 times lower (0.41 versus 1.57 iterations per block). The 31.0% warning rate on incomplete diagrams indicates that the isolated verifier rejects underspecified contracts. The current IDEF0 Studio catalog subsequently completed those ICOM flows (56 diagrams, 163 blocks).
+Analysis of the 14 warnings showed a clear association with diagram completeness (Table IV). Five imported `.rsf` models, marked with an asterisk, had incomplete or unlabeled inter-block flows in the experimental snapshot (42 blocks) and accounted for 92.9% (13/14) of warnings and 58.4% (66/113) of repair attempts. On the 11 fully annotated models (40 diagrams, 116 blocks), 99.1% (115/116) passed verification and repair costs were 3.8 times lower (0.41 versus 1.57 iterations per block). In this run, 31.0% of blocks (13/42) in diagrams with incomplete annotations and 0.9% (1/116) in fully annotated diagrams received warnings, confirming the contribution of the isolated verifier, which flags underspecified contracts instead of silently accepting them. After the experiment, the ICOM annotations of these diagrams were supplemented. The current catalog contains 16 models, 56 diagrams, 163 blocks, and 533 ICOM ports.
 
 #figure(
   table(
