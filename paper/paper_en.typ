@@ -261,7 +261,7 @@ As a concrete example, consider the model "Handwritten Solution Recognition" (`h
 
 == Experimental Setup and Model Corpus
 
-All experiments were conducted using `korolev-k5` on the BMSTU AI Assistant platform @korolev2025bmstu (`temperature = 0.2` for $M_"gen"$, `0.0` for stateless $M_"ver"$, $K_"max" = 3$, syntax checked with `python3` `ast.parse`). The primary benchmark corpus comprises 16 IDEF0 models (2 native reference models and 14 applied/academic models imported from Ramus `.rsf`), spanning matrix and geometric algorithms, machine learning, computer vision, Git automation, and scheduling. The frozen benchmark snapshot contains 55 diagrams, 158 blocks (119 leaf, 39 composite), and 474 bound ICOM ports (3.00 per block). An additional targeted model, "Data Sorting" (`sortirovki.rsf`), was used to test compliance with algorithmic Control arrows. Deterministic offline runs (`--dry-run`) and 542 unit tests confirmed 100.0% assembly and traversal invariants.
+All experiments were conducted using `korolev-k5` on the BMSTU AI Assistant platform @korolev2025bmstu (`temperature = 0.2` for $M_"gen"$, `0.0` for stateless $M_"ver"$, $K_"max" = 3$, syntax checked with `python3` `ast.parse`). The primary benchmark corpus comprises 16 IDEF0 models (2 native reference models and 14 applied/academic models imported from Ramus `.rsf`), spanning matrix and geometric algorithms, machine learning, computer vision, Git automation, and scheduling. The frozen benchmark snapshot contains 55 diagrams, 158 blocks (119 leaf, 39 composite), and 474 bound ICOM ports (3.00 per block). An additional targeted model, "Data Sorting", was used to test compliance with algorithmic Control arrows. Deterministic offline runs (`--dry-run`) and 542 unit tests confirmed 100.0% assembly and traversal invariants.
 
 == Synthesis Results and Impact of the Repair Loop
 
@@ -338,7 +338,7 @@ As shown in @tab:compare, although all three strategies achieved 5/5 `ast.parse`
 
 == Control-Arrow Compliance Verification
 
-To test whether the stateless verifier enforces algorithmic constraints specified by Control arrows ($C$) rather than merely checking input--output plausibility, we conducted a targeted test on the "Data Sorting" model (`sortirovki.rsf`), where block `A1` sorts strings using bubble sort by digit sum and block `A2` sorts the result using insertion sort by the first character.
+To test whether the stateless verifier enforces algorithmic constraints specified by Control arrows ($C$) rather than merely checking input--output plausibility, we conducted a targeted test on the "Data Sorting" model, where block `A1` sorts strings using bubble sort by digit sum and block `A2` sorts the result using insertion sort by the first character.
 
 On `korolev-k5`, both algorithms were implemented on the first pass and approved by the isolated verifier. Both bodies were then replaced with Python's built-in `sorted()`, preserving exact signatures and sort keys; identical outputs were verified on five inputs per block, including equal keys. Despite behavioral equivalence, the verifier detected both substitutions (2/2). Guided by its issues, the generator restored bubble sort and insertion sort in one repair iteration per block, confirmed by code inspection, re-checking on the same five inputs, and passing final verification.
 
