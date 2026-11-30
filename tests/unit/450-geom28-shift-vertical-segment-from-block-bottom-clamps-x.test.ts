@@ -1,22 +1,9 @@
-/**
- * ТЕСТ №450: Геометрия: Ограничение сдвига сегмента стрелки с нижней грани блока
- * 
- * Класс эквивалентности: GEOM-28 (Shift Vertical Segment From Block Bottom Clamps X)
- * Описание: Проверяет удержание координаты X вертикального сегмента стрелки, выходящей из нижней грани блока, в пределах [block.x + 15, block.x + block.width - 15].
- * Предусловия:
- *   - Стрелка из нижней грани блока.
- * Действия:
- *   1. Сдвинуть сегмент далеко за пределы блока (X=900).
- *   2. Проверить удержание координаты X <= block.x + block.width - 15.
- * Ожидаемый результат: Сегмент удержан на правой границе блока.
- */
-
 import { describe, it, expect } from 'bun:test';
 import { EditorStore } from '../../src/core/store';
 import { Arrow } from '../../src/types/idef0';
 
-describe('ТЕСТ №450: Ограничение сегмента с нижней грани GEOM-28', () => {
-  it('не выпускает вертикальный сегмент с нижней грани за пределы ширины блока', () => {
+describe('ТЕСТ №450: Исправление выхода с нижней грани GEOM-28', () => {
+  it('переносит выход старой стрелки на правую грань', () => {
     const store = new EditorStore();
     const diag = store.createDiagram('A1', 'Тест');
     store.switchDiagram(diag.id);
@@ -35,6 +22,8 @@ describe('ТЕСТ №450: Ограничение сегмента с нижне
 
     store.shiftArrowSegment(a.id, 0, 900);
     const updated = store.getActiveDiagram()!.arrows.find(ar => ar.id === a.id)!;
-    expect(updated.points[0].x).toBeLessThanOrEqual(b.x + b.width - 15);
+    expect(updated.source.side).toBe('right');
+    expect(updated.points[0].x).toBe(b.x + b.width);
+    expect(updated.points[1].x).toBeGreaterThan(updated.points[0].x);
   });
 });

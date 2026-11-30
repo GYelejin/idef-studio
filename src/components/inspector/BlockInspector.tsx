@@ -2,7 +2,8 @@ import React from "react";
 import { ArrowRight, ChevronDown, ChevronRight, GitFork, GitMerge, Trash2 } from "lucide-react";
 import { store, EditorState } from "../../core/store";
 import { Block, ICOMRole, Side } from "../../types/idef0";
-import { getArrowParent } from "../../core/geometry";
+import { getArrowParent, getBlockCode } from "../../core/geometry";
+import { getDecompositionDiagramIds } from "../../core/store/decompositionOps";
 import AutoResizingTextarea from "./AutoResizingTextarea";
 
 interface BlockInspectorProps {
@@ -20,6 +21,16 @@ const BlockInspector: React.FC<BlockInspectorProps> = ({
 }) => {
   const diag = state.project.diagrams.find(d => d.id === state.activeDiagramId);
   if (!diag) return null;
+
+      const decompositionSize = getDecompositionDiagramIds(state.project, diag, block).size;
+      const removeDecomposition = () => {
+        const code = getBlockCode(diag.code, block.nodeNumber);
+        if (window.confirm(
+          `Удалить декомпозицию блока ${code} «${block.name.replace(/\s+/g, ' ').trim()}»?\n\n`
+          + `Будут удалены дочерние диаграммы, включая вложенные (всего: ${decompositionSize}). `
+          + 'Родительский блок и его стрелки сохранятся.'
+        )) store.removeDecomposition(block.id);
+      };
 
       const isTopLevelContextBlock =
         (diag.parentBlockId === null && (diag.code === 'A-0' || diag.code === 'A0') && diag.blocks.length === 1 && diag.blocks[0]?.id === block.id) ||
@@ -139,35 +150,47 @@ const BlockInspector: React.FC<BlockInspectorProps> = ({
                 ? 'Номер блока (контекстная диаграмма: 0)'
                 : 'Номер блока (1-8)'}
             </label>
-            <input
-              type="number"
-              min={isTopLevelContextBlock ? 0 : 1}
-              max={isTopLevelContextBlock ? 0 : 8}
+            <select
               className="form-input"
               disabled={isTopLevelContextBlock}
-              value={isTopLevelContextBlock ? 0 : block.nodeNumber}
-              onChange={(e) => {
-                if (isTopLevelContextBlock) return;
-                const val = parseInt(e.target.value, 10);
-                const num = isNaN(val) ? 1 : Math.max(1, Math.min(8, val));
-                store.updateBlock(block.id, { nodeNumber: num });
-              }}
-              style={isTopLevelContextBlock ? { background: 'var(--bg-card, #f8fafc)', cursor: 'not-allowed', color: 'var(--text-secondary, #64748b)' } : undefined}
+              value={block.nodeNumber}
+              onChange={(e) => store.updateBlock(block.id, { nodeNumber: Number(e.target.value) })}
               data-testid="input-block-number"
-            />
+            >
+              {(isTopLevelContextBlock ? [0] : [
+                ...new Set([1, 2, 3, 4, 5, 6, 7, 8, block.nodeNumber]),
+              ]).map(number => {
+                const occupied = number !== block.nodeNumber
+                  && diag.blocks.some(other => other.nodeNumber === number);
+                return <option key={number} value={number} disabled={occupied}>
+                  {number}{occupied ? ' (занят)' : ''}
+                </option>;
+              })}
+            </select>
           </div>
   
           <button
             className="btn-tool"
             style={{ height: '34px', width: '100%', justifyContent: 'center' }}
             onClick={() => store.decomposeBlock(block.id)}
-            title="Декомпозировать блок на дочернюю диаграмму"
+            title={decompositionSize ? 'Открыть дочернюю диаграмму' : 'Декомпозировать блок на дочернюю диаграмму'}
             data-testid="btn-decompose-block"
           >
             <GitFork size={14} />
-            <span>Декомпозиция</span>
+            <span>{decompositionSize ? 'Открыть декомпозицию' : 'Декомпозиция'}</span>
           </button>
-  
+          {decompositionSize > 0 && (
+            <button
+              className="btn-tool"
+              style={{ height: '34px', width: '100%', justifyContent: 'center', color: '#b91c1c' }}
+              onClick={removeDecomposition}
+              data-testid="btn-remove-decomposition"
+            >
+              <Trash2 size={14} />
+              <span>Удалить декомпозицию…</span>
+            </button>
+          )}
+
           <div className="form-row">
             <div className="form-group">
               <label className="form-label">Позиция X</label>

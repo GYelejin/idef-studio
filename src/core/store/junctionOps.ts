@@ -1,5 +1,6 @@
 import { Diagram, Junction, Point } from '../../types/idef0';
 import { getSegmentsFromPoints, distanceToSegment, distance, buildOrthogonalRoute, generateLeaderPoints } from '../geometry';
+import { repairArrowBlockPorts } from '../geometry/blockPortRoutes';
 import { EditorState } from './types';
 import { HistoryOps } from './historyOps';
 
@@ -144,6 +145,7 @@ export const JunctionOps = {
           child.points = buildOrthogonalRoute(child.source, child.target);
         }
 
+        repairArrowBlockPorts(child, diag.blocks);
         if (child.showLeader && child.labelPos) {
           child.leaderPoints = generateLeaderPoints(child.labelPos, child.points);
         }
@@ -169,6 +171,7 @@ export const JunctionOps = {
           incoming.points = buildOrthogonalRoute(incoming.source, incoming.target);
         }
 
+        repairArrowBlockPorts(incoming, diag.blocks);
         if (incoming.showLeader && incoming.labelPos) {
           incoming.leaderPoints = generateLeaderPoints(incoming.labelPos, incoming.points);
         }

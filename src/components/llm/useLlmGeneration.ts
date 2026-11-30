@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Project } from '../../types/idef0';
 import { BlockGenerationTask, DEFAULT_LLM_CONFIG, LlmConfig } from '../../core/llm/types';
+import { generationFingerprint, readGenerationDraft, saveGenerationDraft } from '../../core/llm/generationDraft';
 import { buildBottomUpBlockTasks } from '../../core/llm/treeOrder';
 import {
   assembleMainPy,
@@ -8,6 +9,7 @@ import {
   initConversationHistory,
 } from '../../core/llm/client';
 import { createPythonAstChecker, PythonAstError } from '../../core/llm/pythonAst';
+import { store } from '../../core/store';
 import { saveFileNativeOrBrowser } from '../../core/filePlatform';
 
 const LLM_STORAGE_KEY = 'idef0_llm_config_v1';
@@ -32,18 +34,19 @@ function loadInitialLlmConfig(): LlmConfig {
 
 export function useLlmGeneration(project: Project) {
   const [config, setConfig] = useState<LlmConfig>(loadInitialLlmConfig);
-  const [tasks, setTasks] = useState<BlockGenerationTask[]>(() =>
-    project ? buildBottomUpBlockTasks(project) : []
-  );
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(() => {
-    const initial = project ? buildBottomUpBlockTasks(project) : [];
-    return initial.length > 0 ? initial[0].id : null;
+  const [initial] = useState(() => {
+    const draft = readGenerationDraft(project.id);
+    return { draft, tasks: draft?.tasks ?? buildBottomUpBlockTasks(project) };
   });
+  const [tasks, setTasks] = useState(initial.tasks);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(initial.tasks[0]?.id ?? null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [mainPyCode, setMainPyCode] = useState<string>('');
+  const [mainPyCode, setMainPyCode] = useState(initial.draft?.mainPyCode ?? '');
   const [astError, setAstError] = useState('');
-  const [mainPyAst, setMainPyAst] = useState<string | null>(null);
+  const [mainPyAst, setMainPyAst] = useState(initial.draft?.mainPyAst ?? null);
+  const [draftFingerprint, setDraftFingerprint] = useState(initial.draft?.fingerprint);
+  const [draftSaveFailed, setDraftSaveFailed] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const handleConfigChange = (field: keyof LlmConfig, value: string | number) => {
@@ -64,21 +67,20 @@ export function useLlmGeneration(project: Project) {
     if (abortControllerRef.current) return;
     setIsGenerating(true);
     setAstError('');
+    setDraftSaveFailed(false);
     setMainPyCode('');
     setMainPyAst(null);
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    const updatedTasks: BlockGenerationTask[] = tasks.map((t) => ({
-      ...t,
-      status: 'pending',
-      generatedCode: undefined,
-      error: undefined,
-      astIssues: undefined,
-      verificationStatus: undefined,
-      verificationNotes: undefined,
-      repairAttempts: undefined,
-    }));
+    const fingerprint = generationFingerprint(project);
+    setDraftFingerprint(fingerprint);
+    const updatedTasks: BlockGenerationTask[] = buildBottomUpBlockTasks(project);
+    setSelectedTaskId(updatedTasks[0]?.id ?? null);
+    const projectName = project.name;
+    const projectId = project.id;
+    let mainPy = '';
+    let mainPyCheck: string | null = null;
     setTasks([...updatedTasks]);
 
     let ast: ReturnType<typeof createPythonAstChecker> | undefined;
@@ -86,7 +88,7 @@ export function useLlmGeneration(project: Project) {
       const checker = createPythonAstChecker(controller.signal);
       ast = checker;
       await checker.check({ code: '' });
-      const chatHistory = initConversationHistory(config, updatedTasks, project.name);
+      const chatHistory = initConversationHistory(config, updatedTasks, projectName);
 
       for (let i = 0; i < updatedTasks.length; i++) {
         if (controller.signal.aborted) break;
@@ -139,17 +141,28 @@ export function useLlmGeneration(project: Project) {
       }
 
       setTasks([...updatedTasks]);
-      const mainPy = assembleMainPy(updatedTasks, project.name);
+      mainPy = assembleMainPy(updatedTasks, projectName);
       setMainPyCode(mainPy);
       if (controller.signal.aborted) return;
       const result = await checker.check({ code: mainPy });
-      setMainPyAst(result.passed ? '' : result.issues.join(' · '));
+      mainPyCheck = result.passed ? '' : result.issues.join(' · ');
+      setMainPyAst(mainPyCheck);
     } catch (error) {
       if (!controller.signal.aborted) {
         setAstError(error instanceof Error ? error.message : String(error));
       }
     } finally {
       ast?.close();
+      if (updatedTasks.some(task => task.generatedCode)) {
+        mainPy ||= assembleMainPy(updatedTasks, projectName);
+        setMainPyCode(mainPy);
+        // A pristine project also needs a draft so its ID survives reload.
+        const projectSaved = store.getState().project.id !== projectId || store.flushDraft(true);
+        const generationSaved = saveGenerationDraft(projectId, {
+          fingerprint, tasks: updatedTasks, mainPyCode: mainPy, mainPyAst: mainPyCheck,
+        });
+        setDraftSaveFailed(!projectSaved || !generationSaved);
+      }
       setIsGenerating(false);
       abortControllerRef.current = null;
     }
@@ -193,6 +206,8 @@ export function useLlmGeneration(project: Project) {
     mainPyCode,
     mainPyAst,
     astError,
+    staleGeneration: Boolean(mainPyCode && draftFingerprint && draftFingerprint !== generationFingerprint(project)),
+    draftSaveFailed,
     handleConfigChange,
     resetConfig,
     handleStartGeneration,

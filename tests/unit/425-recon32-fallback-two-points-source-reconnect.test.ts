@@ -1,24 +1,10 @@
-/**
- * ТЕСТ №425: Перепривязка стрелки: Защитный fallback [srcPt, tgtPt] при сбое роутера источника
- * 
- * Класс эквивалентности: RECON-32 (Fallback Two Points Source Reconnect)
- * Описание: Проверяет срабатывание защитной ветки points = [srcPt, tgtPt] при отпускании источника стрелки в пустое место холста, если роутер вернул пустой массив точек.
- * Предусловия:
- *   - Стрелка во вход блока.
- * Действия:
- *   1. Замокать buildOrthogonalRoute на возврат [].
- *   2. Вызвать reconnectArrowEndpoint для source в свободное поле.
- *   3. Проверить points.length === 2.
- * Ожидаемый результат: Стрелке безопасно присвоен 2-точечный отрезок [srcPt, tgtPt].
- */
-
 import { describe, it, expect, spyOn } from 'bun:test';
 import { EditorStore } from '../../src/core/store';
 import { ArrowEndpointOps } from '../../src/core/store/arrowEndpointOps';
 import * as geom from '../../src/core/geometry';
 
 describe('ТЕСТ №425: Защитный fallback источника RECON-32', () => {
-  it('присваивает [srcPt, tgtPt] если роутер вернул пустой массив точек для источника', () => {
+  it('сохраняет ортогональность и порт блока при сбое роутера для источника', () => {
     const store = new EditorStore();
     const diag = store.createDiagram('A1', 'Тест');
     store.switchDiagram(diag.id);
@@ -35,8 +21,12 @@ describe('ТЕСТ №425: Защитный fallback источника RECON-32
     spy.mockRestore();
 
     const updated = store.getActiveDiagram()!.arrows.find(ar => ar.id === a.id)!;
-    expect(updated.points.length).toBe(2);
+    expect(updated.points.length).toBeGreaterThan(2);
+    expect(updated.points[0]).toEqual(updated.source.point);
+    expect(updated.points.at(-1)).toEqual(updated.target.point);
+    expect(updated.points.every((point, i, points) => i === 0 ||
+      point.x === points[i - 1].x || point.y === points[i - 1].y)).toBe(true);
     expect(updated.points[0].x).toBe(200);
-    expect(updated.points[1].x).toBe(600);
+    expect(updated.points.at(-1)?.x).toBe(600);
   });
 });

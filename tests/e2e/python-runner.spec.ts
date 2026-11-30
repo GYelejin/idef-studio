@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('runs a generated function and main.py in the browser', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const block = { x: 650, y: 350, width: 300, height: 180 };
     localStorage.setItem('idef0_project_v18', JSON.stringify({
@@ -51,6 +51,10 @@ test('runs a generated function and main.py in the browser', async ({ page }) =>
   await page.getByTestId('btn-llm-magic').click();
   await page.getByTestId('btn-start-generation').click();
   await expect(page.getByTestId('llm-verified-badge')).toBeVisible({ timeout: 35_000 });
+  expect(requests).toBe(4);
+});
+
+test('runs a generated function in the browser', async ({ page }) => {
   await page.getByText('Пробный запуск', { exact: true }).click();
   const args = page.getByLabel('Аргументы (JSON)');
   const run = page.getByRole('button', { name: 'Запустить', exact: true });
@@ -89,7 +93,11 @@ test('runs a generated function and main.py in the browser', async ({ page }) =>
   await code.scrollIntoViewIfNeeded();
   expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await expect(code).toBeInViewport();
+});
 
+test('runs main.py with interactive input', async ({ page }) => {
+  const run = page.getByRole('button', { name: 'Запустить', exact: true });
+  const alert = page.getByRole('alert');
   await page.getByTestId('tab-mainpy').click();
   await page.getByText('Запуск main.py', { exact: true }).click();
   await page.clock.install();
@@ -119,13 +127,24 @@ test('runs a generated function and main.py in the browser', async ({ page }) =>
   await expect(alert).toHaveText('Запуск остановлен.');
   await expect(first).toBeHidden();
 
+  await run.click();
+  await first.fill('lo');
+  await first.press('Enter');
+  await second.fill('op');
+  await second.press('Enter');
+  const terminal = page.locator('.python-run-output pre').filter({ hasText: 'op' });
+  await expect(terminal).toContainText(/Введите значение для extra: op/);
+  await page.clock.fastForward(21_000);
+  await expect(alert).toContainText('После получения ввода программа не завершилась');
+  await expect(terminal).toContainText(/Введите значение для extra: op/);
+  await expect(second).toBeHidden();
+});
+
+test('runs main.py with pre-entered input when interactive input is unavailable', async ({ page }) => {
   await page.evaluate(() => Reflect.deleteProperty(WebAssembly, 'Suspending'));
-  await page.getByTestId('tab-pipeline').click();
   await page.getByTestId('tab-mainpy').click();
   await page.getByText('Запуск main.py', { exact: true }).click();
   await page.getByLabel('Ввод программы').fill('ab\ncd');
-  await run.click();
+  await page.getByRole('button', { name: 'Запустить', exact: true }).click();
   await expect(page.locator('.python-run-output pre')).toContainText('abcdabcd', { timeout: 15_000 });
-
-  expect(requests).toBe(4);
 });

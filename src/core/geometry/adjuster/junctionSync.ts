@@ -1,8 +1,12 @@
-import { Arrow, Junction, Segment } from "../../../types/idef0";
+import { Arrow, Block, Junction, Segment } from "../../../types/idef0";
 import { getSegmentsFromPoints, distanceToSegment, generateLeaderPoints } from "../math";
 import { buildOrthogonalRoute } from "../router";
 
-export function synchronizeJunctions(diagram: { arrows: Arrow[]; junctions: Junction[] }): void {
+import { repairArrowBlockPorts } from "../blockPortRoutes";
+
+export function synchronizeJunctions(diagram: { arrows: Arrow[]; junctions: Junction[]; blocks?: Block[] }): void {
+  const { blocks } = diagram;
+  if (blocks) for (const arrow of diagram.arrows) repairArrowBlockPorts(arrow, blocks);
   // Prune any orphan junctions that have no connected child branch arrows or incoming merge arrows
   diagram.junctions = (diagram.junctions || []).filter((junc) => {
     const isUsedAsSource = diagram.arrows.some((a) => a.source.type === 'junction' && a.source.id === junc.id);
@@ -90,6 +94,7 @@ export function synchronizeJunctions(diagram: { arrows: Arrow[]; junctions: Junc
           child.points = buildOrthogonalRoute(child.source, child.target);
         }
 
+        if (blocks) repairArrowBlockPorts(child, blocks);
         if (child.showLeader && child.labelPos) {
           child.leaderPoints = generateLeaderPoints(child.labelPos, child.points);
         }
@@ -124,6 +129,7 @@ export function synchronizeJunctions(diagram: { arrows: Arrow[]; junctions: Junc
           child.points = buildOrthogonalRoute(child.source, child.target);
         }
 
+        if (blocks) repairArrowBlockPorts(child, blocks);
         if (child.showLeader && child.labelPos) {
           child.leaderPoints = generateLeaderPoints(child.labelPos, child.points);
         }

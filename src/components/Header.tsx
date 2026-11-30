@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FilePlus,
   FolderOpen,
@@ -82,6 +83,9 @@ export const Header: React.FC<HeaderProps> = ({
     setCreateModalOpen(true);
   };
 
+  const confirmReplace = () => !store.getState().hasUnsavedChanges
+    || window.confirm('Заменить текущий проект? Чтобы сохранить его отдельно, сначала сохраните JSON.');
+
   const handleSave = async () => {
     if (!project) return;
     const issues = activeDiag ? runIDEF0Linter(project, activeDiag.id) : [];
@@ -100,12 +104,20 @@ export const Header: React.FC<HeaderProps> = ({
       }
     }
 
-    const json = exportProjectToJson(project);
-    await saveFileNativeOrBrowser(
-      `${project.name || 'idef0-project'}.json`,
-      new Blob([json], { type: 'application/json' }),
-      [{ name: 'Проект IDEF0 Studio', extensions: ['json'] }]
-    );
+    try {
+      const json = exportProjectToJson({ ...project, activeDiagramId });
+      const saved = await saveFileNativeOrBrowser(
+        `${project.name || 'idef0-project'}.json`,
+        new Blob([json], { type: 'application/json' }),
+        [{ name: 'Проект IDEF0 Studio', extensions: ['json'] }]
+      );
+      const current = store.getState();
+      if (saved && json === exportProjectToJson({ ...current.project, activeDiagramId: current.activeDiagramId })) {
+        store.markProjectSaved();
+      }
+    } catch (error) {
+      alert(`Не удалось сохранить проект: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   const handleOpenFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -116,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
       const buffer = await file.arrayBuffer();
       const res = await importProjectFromRsf(buffer, file.name);
       if (res.success && res.project) {
-        store.importProject(res.project);
+        if (confirmReplace()) store.importProject(res.project);
       } else {
         alert(`Ошибка при импорте .rsf: ${res.error}`);
       }
@@ -129,7 +141,7 @@ export const Header: React.FC<HeaderProps> = ({
       const content = evt.target?.result as string;
       const res = importProjectFromJson(content);
       if (res.success && res.project) {
-        store.importProject(res.project);
+        if (confirmReplace()) store.importProject(res.project);
       } else {
         alert(`Ошибка при открытии проекта: ${res.error}`);
       }
@@ -180,14 +192,14 @@ export const Header: React.FC<HeaderProps> = ({
                 if (opened.bytes) {
                   const res = await importProjectFromRsf(opened.bytes, opened.name);
                   if (res.success && res.project) {
-                    store.importProject(res.project);
+                    if (confirmReplace()) store.importProject(res.project);
                   } else {
                     alert(`Ошибка при импорте .rsf: ${res.error}`);
                   }
                 } else if (opened.text !== undefined) {
                   const res = importProjectFromJson(opened.text);
                   if (res.success && res.project) {
-                    store.importProject(res.project);
+                    if (confirmReplace()) store.importProject(res.project);
                   } else {
                     alert(`Ошибка при открытии проекта: ${res.error}`);
                   }
@@ -229,7 +241,7 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
         <button
           className="btn-icon"
-          onClick={() => store.loadExample()}
+          onClick={() => { if (confirmReplace()) store.loadExample(); }}
           title="Загрузить эталонный пример IDEF0"
           data-testid="btn-example"
         >
@@ -402,50 +414,21 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
       </div>
 
-      {/* Custom Modal Dialog: Create New Project */}
-      {examplesOpen && (
+      {examplesOpen && createPortal(
         <div
-          className="modal-backdrop"
+          className="modal-backdrop examples-backdrop"
           data-testid="examples-modal"
           onClick={() => setExamplesOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.4)',
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
         >
           <div
+            className="examples-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="examples-title"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: '560px',
-              maxHeight: '75vh',
-              background: 'var(--bg-panel)',
-              border: '1px solid var(--border-color)',
-              borderRadius: '8px',
-              boxShadow: '0 16px 36px rgba(0,0,0,0.3)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '14px 18px',
-                borderBottom: '1px solid var(--border-color)',
-                background: 'var(--bg-panel-header)',
-                fontWeight: 600,
-                fontSize: '14px',
-              }}
-            >
-              <span>Примеры моделей IDEF0 ({EXAMPLE_PROJECTS.length})</span>
+            <div className="examples-header">
+              <span id="examples-title">Примеры моделей IDEF0 ({EXAMPLE_PROJECTS.length})</span>
               <button
                 className="btn-icon"
                 onClick={() => setExamplesOpen(false)}
@@ -455,40 +438,26 @@ export const Header: React.FC<HeaderProps> = ({
                 ✕
               </button>
             </div>
-            <div style={{ overflowY: 'auto', padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div className="examples-list">
               {EXAMPLE_PROJECTS.map((item) => (
                 <button
                   key={item.id}
+                  className="examples-item"
                   data-testid={`example-item-${item.id}`}
                   onClick={() => {
+                    if (!confirmReplace()) return;
                     store.importProject(JSON.parse(JSON.stringify(item.project)));
                     setExamplesOpen(false);
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '10px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-color)',
-                    background: 'var(--bg-card)',
-                    cursor: 'pointer',
-                  }}
                 >
-                  <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>
-                    {item.title}
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', flexShrink: 0 }}>
-                    {item.source} · {item.project.diagrams.length} диагр.
-                  </span>
+                  <span className="examples-item-title">{item.title}</span>
+                  <span className="examples-item-meta">{item.source} · {item.project.diagrams.length} диагр.</span>
                 </button>
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {createModalOpen && (

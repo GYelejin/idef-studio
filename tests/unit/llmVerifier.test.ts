@@ -31,8 +31,6 @@ const leafTask: BlockGenerationTask = {
     outputs: ['Результат'],
   },
   status: 'pending',
-  block: { id: 'b1', nodeNumber: 1, name: 'Фильтрация', x: 0, y: 0, width: 140, height: 80 },
-  diagram: { id: 'd1', code: 'A0', title: 'A0', parentBlockId: null, blocks: [], arrows: [], junctions: [] },
 };
 
 const parentTask: BlockGenerationTask = {

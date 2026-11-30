@@ -1,7 +1,10 @@
 import { Project } from '../../types/idef0';
+import { importProjectFromJson } from '../exporter';
+import { repairArrowBlockPorts } from '../geometry/blockPortRoutes';
+import { synchronizeJunctions } from '../geometry';
 import { STORAGE_KEY } from './types';
 
-function createCleanProject(): Project {
+export function createCleanProject(): Project {
   return {
     id: `proj-${Date.now()}`,
     name: 'Закупочная деятельность предприятия',
@@ -32,19 +35,30 @@ function createCleanProject(): Project {
   };
 }
 
-export function createInitialProject(): Project {
-  if (typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.diagrams && parsed.diagrams.length > 0) {
-          return parsed;
-        }
-      } catch {
-        // Fallback to clean project
-      }
-    }
+export function repairProjectBlockPorts(project: Project): void {
+  for (const diagram of project.diagrams) {
+    if (!Array.isArray(diagram.blocks) || !Array.isArray(diagram.arrows)) continue;
+    // Synchronize junctions only when a route moved.
+    const repaired = diagram.arrows.map(arrow => repairArrowBlockPorts(arrow, diagram.blocks));
+    if (repaired.includes(true)) synchronizeJunctions(diagram);
   }
-  return createCleanProject();
+}
+
+export function readProjectDraft(): { project: Project; hasUnsavedChanges: boolean } | undefined {
+  try {
+    const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
+    if (!saved) return;
+    const draft = JSON.parse(saved);
+    const { project } = importProjectFromJson(draft?.project ? JSON.stringify(draft.project) : saved);
+    if (project) {
+      repairProjectBlockPorts(project);
+      return { project, hasUnsavedChanges: draft?.hasUnsavedChanges === true };
+    }
+  } catch {
+    // Storage may be unavailable, or the draft may be corrupted.
+  }
+}
+
+export function createInitialProject(): Project {
+  return readProjectDraft()?.project ?? createCleanProject();
 }

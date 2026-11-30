@@ -96,24 +96,17 @@ export const ArrowEndpointOps = {
           // If dropped inside block body, automatically snap to the appropriate valid entry port
           let targetSide: Side;
           let role: ICOMRole;
-          const srcPt = arrow.points[0];
 
           if (arrow.source.type === 'border') {
             if (arrow.source.side === 'top') { targetSide = 'top'; role = 'control'; }
             else if (arrow.source.side === 'bottom') { targetSide = 'bottom'; role = 'mechanism'; }
             else { targetSide = 'left'; role = 'input'; }
           } else {
-            // Inter-block
-            if (srcPt.x + 20 <= droppedBlock.x) {
-              targetSide = 'left';
-              role = 'input';
-            } else if (srcPt.y + 20 <= droppedBlock.y) {
-              targetSide = 'top';
-              role = 'control';
-            } else {
-              targetSide = 'bottom';
-              role = 'mechanism';
-            }
+            const source = arrow.source.point;
+            role = arrow.target.type === 'block' && arrow.role !== 'output' ? arrow.role
+              : source.x + 20 <= droppedBlock.x ? 'input'
+              : source.y + 20 <= droppedBlock.y ? 'control' : 'mechanism';
+            targetSide = role === 'control' ? 'top' : role === 'mechanism' ? 'bottom' : 'left';
           }
 
           let tgtPt: Point;
@@ -296,6 +289,10 @@ export const ArrowEndpointOps = {
     if (!diag) return false;
     const arrow = diag.arrows.find(a => a.id === arrowId);
     if (!arrow) return false;
+    const parts = key.split(':');
+    const [type, id, sideKey] = parts;
+    if (type === 'block' && (!diag.blocks.some(block => block.id === id)
+      || (endType === 'source' ? sideKey !== 'right' : !['left', 'top', 'bottom'].includes(sideKey)))) return false;
 
     HistoryOps.pushHistory(state);
 
@@ -336,9 +333,6 @@ export const ArrowEndpointOps = {
       
       return true;
     }
-
-    const parts = key.split(':');
-    const type = parts[0];
 
     if (type === 'border') {
       if (endType === 'source' && arrow.source.type === 'junction' && arrow.source.id) {

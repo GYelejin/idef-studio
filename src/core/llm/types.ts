@@ -1,5 +1,3 @@
-import { Block, Diagram } from '../../types/idef0';
-
 export interface LlmConfig {
   apiUrl: string;
   apiKey: string;
@@ -38,8 +36,6 @@ export interface BlockGenerationTask {
   verificationStatus?: 'verified' | 'warning';
   verificationNotes?: string[];
   repairAttempts?: number;
-  block: Block;
-  diagram: Diagram;
 }
 
 export interface ChatMessage {

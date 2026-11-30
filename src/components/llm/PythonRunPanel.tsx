@@ -58,6 +58,7 @@ export function PythonRunPanel(props: PythonRunPanelProps) {
   const run = async () => {
     if (controller.current) return;
     setOutput(undefined);
+    let inputAccepted = false;
     const job = new AbortController();
     controller.current = job;
     setPhase('loading');
@@ -71,10 +72,17 @@ export function PythonRunPanel(props: PythonRunPanelProps) {
           setAnswer('');
           setPrompt({ text: input, reply });
         } : undefined,
+        ({ stdout, stderr }) => {
+          inputAccepted = true;
+          setOutput({ stdout, stderr });
+        },
       ));
     } catch (error) {
       const message = job.signal.aborted ? 'Запуск остановлен.'
-        : error instanceof Error && error.name === 'TimeoutError' ? 'Превышено время выполнения (20 секунд).'
+        : error instanceof Error && error.name === 'TimeoutError'
+          ? inputAccepted
+            ? 'После получения ввода программа не завершилась за отведённое время (20 секунд).'
+            : 'Превышено время выполнения (20 секунд).'
         : error instanceof Error ? error.message : String(error);
       setOutput((previous) => ({ stdout: '', stderr: '', ...previous, error: message }));
     } finally {

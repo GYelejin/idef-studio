@@ -12,7 +12,8 @@ export interface EditorState {
   pan: Point;
   history: Project[];
   redoStack: Project[];
-  autosaveStatus: 'saved' | 'saving';
+  autosaveStatus: 'unsaved' | 'saved' | 'saving' | 'error';
+  hasUnsavedChanges: boolean;
   leftPanelOpen: boolean;
   rightPanelOpen: boolean;
   bottomPanelOpen?: boolean;
@@ -21,6 +22,8 @@ export interface EditorState {
 }
 
 export type Listener = (state: EditorState) => void;
+
+export const COMPACT_WORKSPACE_QUERY = '(max-width: 900px)';
 
 export const STORAGE_KEY = 'idef0_project_v18';
 

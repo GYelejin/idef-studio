@@ -1,7 +1,24 @@
-import { Diagram, Block, Arrow, Side, ICOMRole, Point } from '../../types/idef0';
+import { Diagram, Block, Project, Arrow, Side, ICOMRole, Point } from '../../types/idef0';
 import { getArrowParent, clampLabelToCanvas } from '../geometry';
 import { EditorState } from './types';
 import { HistoryOps } from './historyOps';
+
+function childDiagrams(project: Project, block: Block): Diagram[] {
+  return project.diagrams.filter(diagram =>
+    diagram.parentBlockId === block.id || diagram.id === block.decompDiagramId
+  );
+}
+
+export function getDecompositionDiagramIds(project: Project, parent: Diagram, block: Block): Set<string> {
+  const ids = new Set<string>();
+  const pending = childDiagrams(project, block);
+  for (const diagram of pending) {
+    if (diagram.id === parent.id || ids.has(diagram.id)) continue;
+    ids.add(diagram.id);
+    for (const child of diagram.blocks) pending.push(...childDiagrams(project, child));
+  }
+  return ids;
+}
 
 export const DecompositionOps = {
   decomposeBlock(state: EditorState, blockId: string): string {
@@ -11,9 +28,10 @@ export const DecompositionOps = {
     const block = diag.blocks.find((b) => b.id === blockId);
     if (!block) return '';
 
-    if (block.decompDiagramId && state.project.diagrams.some((d) => d.id === block.decompDiagramId)) {
-      DecompositionOps.switchDiagram(state, block.decompDiagramId);
-      return block.decompDiagramId;
+    const child = childDiagrams(state.project, block).find(diagram => diagram.id !== diag.id);
+    if (child) {
+      DecompositionOps.switchDiagram(state, child.id);
+      return child.id;
     }
 
     HistoryOps.pushHistory(state);
@@ -124,6 +142,29 @@ export const DecompositionOps = {
     state.selectedObjectId = null;
     state.selectedObjectType = null;
     return newDiagramId;
+  },
+
+  removeDecomposition(state: EditorState, blockId: string): boolean {
+    const parent = state.project.diagrams.find(diagram => diagram.id === state.activeDiagramId);
+    const block = parent?.blocks.find(block => block.id === blockId);
+    if (!parent || !block) return false;
+
+    const removed = getDecompositionDiagramIds(state.project, parent, block);
+    if (!removed.size) return false;
+
+    HistoryOps.pushHistory(state);
+    state.project.diagrams = state.project.diagrams.filter(diagram => !removed.has(diagram.id));
+    for (const diagram of state.project.diagrams) {
+      for (const remainingBlock of diagram.blocks) {
+        if (remainingBlock.decompDiagramId && removed.has(remainingBlock.decompDiagramId)) {
+          remainingBlock.decompDiagramId = null;
+        }
+      }
+    }
+    DecompositionOps.switchDiagram(state, parent.id);
+    state.selectedObjectId = block.id;
+    state.selectedObjectType = 'block';
+    return true;
   },
 
   createDiagram(state: EditorState, code: string, title: string, parentBlockId: string | null = null): Diagram {

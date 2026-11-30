@@ -61,6 +61,7 @@ async function execute({ assets, code, functionName, args, stdin, interactive })
             self.postMessage({ input: prompt.slice(0, 4096), stdout, stderr });
             answerInput = (answer) => {
               stdout = append(stdout, prompt + answer);
+              response({ inputAccepted: true, stdout, stderr });
               resolve(answer);
             };
           }),

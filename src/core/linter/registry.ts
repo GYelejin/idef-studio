@@ -10,6 +10,7 @@ import { intersectionsRule } from './rules/intersections';
 import { unattachedArrowRule } from './rules/unattachedArrow';
 import { labelOverlapRule } from './rules/labelOverlap';
 import { arrowLabelRule } from './rules/arrowLabel';
+import { duplicateBlockNumberRule } from './rules/duplicateBlockNumber';
 
 /**
  * Реестр правил линтера IDEF0 (Linter Registry)
@@ -29,6 +30,7 @@ class LinterRegistry {
     this.register(unattachedArrowRule);
     this.register(labelOverlapRule);
     this.register(arrowLabelRule);
+    this.register(duplicateBlockNumberRule);
   }
 
   /**
