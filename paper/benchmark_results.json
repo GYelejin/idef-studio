@@ -155,6 +155,28 @@
       "totalRepairs": 17,
       "avgRepairs": "0.53",
       "astValid": true
+    },
+    {
+      "model": "triangle-radii-optimizer.json",
+      "diagrams": 3,
+      "blocks": 9,
+      "verified": 5,
+      "firstPassOk": 2,
+      "repairedBlocks": 3,
+      "totalRepairs": 17,
+      "avgRepairs": "1.89",
+      "astValid": true
+    },
+    {
+      "model": "weekly-grocery-planner.json",
+      "diagrams": 2,
+      "blocks": 5,
+      "verified": 4,
+      "firstPassOk": 0,
+      "repairedBlocks": 4,
+      "totalRepairs": 7,
+      "avgRepairs": "1.40",
+      "astValid": true
     }
   ]
 }

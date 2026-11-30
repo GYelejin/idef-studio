@@ -3,7 +3,7 @@
 #show: ieee.with(
   title: [Software Code Generation Using IDEF0 Functional Diagrams and Large Language Models],
   abstract: [
-    Large Language Models (LLMs) generate single functions accurately, but they make errors in multi-file programs. When a user writes one long prompt, the model changes argument names, mismatches data types, and breaks links between functions. This paper presents IDEF0 Studio, an editor that uses IDEF0 diagrams to guide LLM code generation. The editor converts Input-Control-Output-Mechanism (ICOM) arrows into function interfaces and sets a bottom-up generation order. Using an LLM, the editor runs two separate agents: a Generator Agent writes each Python function, and an isolated Verifier Agent (without generator chat history and with a separate auditor system prompt) plus a structural filter check the function against the ICOM diagram. If an error occurs, the Generator Agent fixes the function in at most three passes. Offline checks across 16 IDEF0 models (55 diagrams, 158 blocks, 474 ICOM ports) and 479 unit tests confirm 100.0% bottom-up scheduling and structural assembly. In live LLM evaluation (`korolev-k5`) up to the 5-hour API token quota, 14 of 16 models (50 diagrams, 144 blocks) completed with 100.0% Python `ast.parse` syntax validity: 65.3% (94/144) passed on the first attempt, bounded repair rescued another 28.5% (41/144), raising total verification to 93.8% (135/144), while 6.2% (9/144) were flagged for manual review.
+    Large Language Models (LLMs) generate single functions accurately, but they make errors in multi-file programs. When a user writes one long prompt, the model changes argument names, mismatches data types, and breaks links between functions. This paper presents IDEF0 Studio, an editor that uses IDEF0 diagrams to guide LLM code generation. The editor converts Input-Control-Output-Mechanism (ICOM) arrows into function interfaces and sets a bottom-up generation order. Using an LLM, the editor runs two separate agents: a Generator Agent writes each Python function, and an isolated Verifier Agent (without generator chat history and with a separate auditor system prompt) plus a structural filter check the function against the ICOM diagram. If an error occurs, the Generator Agent fixes the function in at most three passes. Offline checks across the full corpus of 16 IDEF0 models (55 diagrams, 158 blocks, 474 ICOM ports) and 481 unit tests confirm 100.0% bottom-up scheduling and structural assembly. In live LLM evaluation (`korolev-k5`) across all 16 models (55 diagrams, 158 blocks), all 16 assembled `main.py` suites (100.0%) achieve valid Python `ast.parse` syntax: 60.8% (96/158) pass on the first attempt, bounded repair recovers an additional 30.4% (48/158) to reach 91.1% (144/158) independent contract verification, while 8.9% (14/158) are flagged for targeted engineering inspection.
   ],
   authors: (
     (
@@ -79,7 +79,7 @@ This paper makes four contributions:
 + *ICOM program structure:* converts IDEF0 diagrams into a bottom-up generation order.
 + *Two-agent verification:* runs separate Generator and Verifier agents with a rule-based filter and a three-pass repair loop.
 + *IDEF0 Studio editor:* runs live diagram checks, imports `.rsf` models, and generates Python functions step by step.
-+ *Empirical evaluation:* tests 16 IDEF0 models offline (158 blocks, 481 unit tests) and evaluates live Python generation on 14 models (144 blocks), measuring first-pass rate, repair gain, `ast.parse` validity, and qualitative differences from multi-agent tools @hong2024metagpt @qian2024chatdev.
++ *Empirical evaluation:* tests 16 IDEF0 models offline (158 blocks, 481 unit tests) and evaluates live Python generation across all 16 models (158 blocks), measuring first-pass rate, repair gain, `ast.parse` validity, and qualitative differences from multi-agent tools @hong2024metagpt @qian2024chatdev.
 
 = Software Decomposition with IDEF0
 
@@ -222,13 +222,13 @@ We ran our tests using the `korolev-k5` model hosted on the BMSTU AI assistant p
 == Corpus and Live Generation Results
 The full repository corpus contains 16 IDEF0 models (2 native studio models and 14 models imported from `.rsf` archives), totaling 55 diagrams, 158 functional blocks (119 leaf, 39 composite), and 474 bound ICOM ports (mean 3.00 per block). Offline structural harness checks (`--dry-run`) and the 481-test unit suite pass 100.0% across all 16 models.
 
-In the live benchmark (`K_max = 3`), 14 of 16 models (50 diagrams, 144 blocks) completed before reaching the API gateway's 5-hour token quota (`tokens_5h`) on the 15th model. As detailed in @tab:live, all 14 assembled `main.py` modules (100.0%) passed Python `ast.parse` syntax validation. Across 144 blocks, 94 (65.3%) passed both checks on the first attempt, while the bounded repair loop fixed another 41 blocks (28.5%) using 89 total repair iterations (mean 0.62 repairs/block), reaching 93.8% (135/144) verified blocks. The remaining 9 blocks (6.2%) across 4 models exceeded $K_"max" = 3$ and were flagged with a `warning` for manual inspection.
+In the live benchmark (`K_max = 3`), all 16 models in the corpus (55 diagrams, 158 blocks) completed successfully. As detailed in @tab:live, all 16 assembled `main.py` modules (100.0%) passed Python `ast.parse` syntax validation. Across 158 blocks, 96 (60.8%) passed both checks on the first attempt, while the bounded repair loop fixed another 48 blocks (30.4%) using 113 total repair iterations (mean 0.72 repairs/block), reaching 91.1% (144/158) verified blocks. The remaining 14 blocks (8.9%) across 6 models exceeded $K_"max" = 3$ and were flagged with a `warning` for manual inspection.
 
 #figure(
   table(
     columns: (1.55fr, 0.4fr, 0.55fr, 0.65fr, 0.5fr, 0.4fr),
     inset: 3.5pt,
-    stroke: (x, y) => if y == 0 { (top: 0.8pt, bottom: 0.8pt) } else if y == 15 { (bottom: 0.8pt) } else { none },
+    stroke: (x, y) => if y == 0 { (top: 0.8pt, bottom: 0.8pt) } else if y == 17 { (bottom: 0.8pt) } else { none },
     align: (left, center, center, center, center, center),
     [*Model File*], [*Diag.*], [*1st-Pass*], [*Verified*], [*Rep./Blk*], [*AST*],
     [`example-model.json`], [2], [2 / 5], [5 / 5 (100%)], [1.00], [OK],
@@ -245,13 +245,15 @@ In the live benchmark (`K_max = 3`), 14 of 16 models (50 diagrams, 144 blocks) c
     [`plane-points-bisector.json`], [3], [2 / 8], [5 / 8 (63%)], [1.63], [OK],
     [`program-error-fixer.json`], [6], [14 / 16], [16 / 16 (100%)], [0.13], [OK],
     [`schedule-management-system.json`], [10], [20 / 32], [32 / 32 (100%)], [0.53], [OK],
-    [*Total Live (14 / 16)*], [*50*], [*94 / 144*], [*135 / 144 (93.8%)*], [*0.62*], [*14/14*],
+    [`triangle-radii-optimizer.json`], [3], [2 / 9], [5 / 9 (56%)], [1.89], [OK],
+    [`weekly-grocery-planner.json`], [2], [0 / 5], [4 / 5 (80%)], [1.40], [OK],
+    [*Total Live (16 / 16)*], [*55*], [*96 / 158*], [*144 / 158 (91.1%)*], [*0.72*], [*16/16*],
   ),
   caption: [Live Python Generation, Independent Verification, and `ast.parse` Results (`korolev-k5`)],
 ) <tab:live>
 
 == Effect of Independent Verification and Repair
-The live results directly show the value of separating generation and checking: without the Verifier Agent and repair loop, only 65.3% (94/144) of functions satisfied all ICOM and structural rules on the first pass. Bounded iterative repair recovered +28.5% (41/144) of blocks, while cleanly isolating the 9 hardest blocks (6.2%) for human review rather than silently shipping broken interfaces.
+The live results directly show the value of separating generation and checking: without the Verifier Agent and repair loop, only 60.8% (96/158) of functions satisfied all ICOM and structural rules on the first pass. Bounded iterative repair recovered +30.4% (48/158) of blocks, while cleanly isolating the 14 hardest blocks (8.9%) for human review rather than silently shipping broken interfaces.
 
 == Comparison with Monolithic Prompting Baselines
 We further compared our IDEF0-guided workflow against Monolithic Zero-Shot @brown2020language and Monolithic Few-Shot Chain-of-Thought (CoT) @wei2022chain prompting on 5 deterministic mathematical and scheduling programs (73 blocks total) using `korolev-k5`. As summarized in @tab:compare, while all methods produced syntactically valid Python (`ast.parse` 5/5), monolithic Zero-Shot and CoT implemented only 76.7% (56/73) and 84.9% (62/73) of required non-stub functions, compared to *93.2% (68/73)* for IDEF0-guided synthesis. On the largest 32-block system (`schedule-management-system`), IDEF0 achieved 100.0% (32/32) completeness versus 71.9% (23/32) for Zero-Shot and 75.0% (24/32) for CoT.
@@ -278,12 +280,11 @@ Multi-agent tools like MetaGPT @hong2024metagpt and ChatDev @qian2024chatdev rel
 In standard AI coding tools, developers must read long code diffs to spot design errors @vaithilingam2022expectation @barke2023grounded. In IDEF0 Studio, the visual diagram connects the engineer and the AI. Live diagram checks catch missing labels, unattached arrows, and border mismatches before code generation starts. The engineer controls the high-level design, the generator writes small functions, and the verifier checks each contract.
 
 == Limitations
-The approach has four practical limits:
-- *Partial Live Coverage:* due to the 5-hour token quota, 14 of 16 corpus models completed the full live verification run (while 5 pure math/scheduling models were evaluated in the baseline comparison).
+The approach has practical limits:
 - *Diagram Label Quality:* unclear arrow names reduce generation and verification accuracy.
 - *Extra Time and Tokens:* running a separate verifier (and up to three repair passes) takes more time and tokens than single-pass generation.
 - *Basic Static Rules:* the structural filter checks text patterns and `ast.parse` syntax rather than full static type proofs or runtime unit tests.
 
 = Conclusion
 
-We presented IDEF0 Studio, a visual tool that uses IDEF0 functional diagrams to help LLMs generate modular Python programs. By generating functions bottom-up from ICOM interfaces and checking each block with a structural filter and an isolated Verifier Agent, the system keeps human control over software architecture. Offline checks confirm 100.0% assembly across 16 models (158 blocks, 481 unit tests), live evaluation on 14 models (144 blocks) achieves 100.0% `ast.parse` validity and 93.8% contract verification (+28.5% over 65.3% first-pass), and baseline comparison on 5 programs (73 blocks) shows 93.2% completeness versus 76.7% (Zero-Shot) and 84.9% (CoT). Future work includes completing the remaining 2 models and adding automated runtime execution tests (EEA).
+We presented IDEF0 Studio, a visual tool that uses IDEF0 functional diagrams to help LLMs generate modular Python programs. By generating functions bottom-up from ICOM interfaces and checking each block with a structural filter and an isolated Verifier Agent, the system keeps human control over software architecture. Offline checks confirm 100.0% assembly across 16 models (158 blocks, 481 unit tests), live evaluation across all 16 models (158 blocks) achieves 100.0% `ast.parse` validity (16/16 suites) and 91.1% contract verification (+30.4% over 60.8% first-pass via bounded repair), and baseline comparison on 5 programs (73 blocks) shows 93.2% completeness versus 76.7% (Zero-Shot) and 84.9% (CoT). Future work includes adding automated runtime execution tests (EEA) and multi-language backends.
