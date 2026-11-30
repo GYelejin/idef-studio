@@ -245,7 +245,7 @@ async function runBenchmark() {
   const rsfArgument = process.argv.find((arg) => arg === controlsFlag || arg.startsWith(controlsFlag + '='));
   if (rsfArgument) {
     const rsf = rsfArgument === controlsFlag
-      ? path.join(import.meta.dir, 'fixtures', 'sortirovki.rsf')
+      ? path.join(import.meta.dir, '..', 'export-from-ramus', 'sortirovki.rsf')
       : rsfArgument.slice(controlsFlag.length + 1);
     await runControlBenchmark(rsf, config, process.argv.includes('--dry-run'));
     return;
