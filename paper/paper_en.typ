@@ -3,7 +3,7 @@
 #show: ieee.with(
   title: [Software Code Generation Using IDEF0 Functional Diagrams and Large Language Models],
   abstract: [
-    Large Language Models (LLMs) generate single functions accurately, but they make errors in multi-file programs. When a user writes one long prompt, the model changes argument names, mismatches data types, and breaks links between functions. This paper presents IDEF0 Studio, an editor that uses IDEF0 diagrams to guide LLM code generation. The editor converts Input-Control-Output-Mechanism (ICOM) arrows into function interfaces and sets a bottom-up generation order. Using an LLM, the editor runs two separate agents: a Generator Agent writes each Python function, and an isolated Verifier Agent (without generator chat history and with a separate auditor system prompt) plus a structural filter check the function against the ICOM diagram. If an error occurs, the Generator Agent fixes the function in at most three passes. Offline checks across the full corpus of 16 IDEF0 models (55 diagrams, 158 blocks, 474 ICOM ports) and 481 unit tests confirm 100.0% bottom-up scheduling and structural assembly. In live LLM evaluation (`korolev-k5`) across all 16 models (55 diagrams, 158 blocks), all 16 assembled `main.py` suites (100.0%) achieve valid Python `ast.parse` syntax: 60.8% (96/158) pass on the first attempt, bounded repair recovers an additional 30.4% (48/158) to reach 91.1% (144/158) independent contract verification, while 8.9% (14/158) are flagged for targeted engineering inspection.
+    Large language models (LLMs) are effective at synthesizing isolated functions, but a single prompt for a multi-module program often leads to inconsistent interfaces, altered signatures, and broken inter-module links. We present IDEF0 Studio, a visual modeling and code synthesis environment that uses IDEF0 diagrams as a formal architectural framework for step-by-step Python generation. The environment maps Input–Control–Output–Mechanism (ICOM) flows to pure-function contracts, validates diagrams with eight lint rules, and traverses the decomposition tree bottom-up. For each block, a Generator Agent works in a shared conversation. The generated code undergoes deterministic AST analysis in a Pyodide Web Worker and semantic audit by an isolated Verifier Agent with no generation history, with up to three repair iterations. Individual functions and assembled `main.py` programs can be tested in an isolated Python sandbox. Offline checks on 16 models (55 diagrams, 158 blocks, 474 ICOM ports) and 481 unit tests confirmed 100.0% assembly. In the live `korolev-k5` experiment, all 16 files passed `ast.parse`. Repair raised the share of verified blocks from 60.8% (96/158) to 91.1% (144/158). On 11 fully annotated models, 99.1% (115/116) passed, with 0.41 repair iterations per block. On five software systems (73 blocks), IDEF0 achieved 93.2% completeness compared with 76.7% for monolithic Zero-Shot and 84.9% for Chain-of-Thought, and reached 100.0% on the 32-block system.
   ],
   authors: (
     (
@@ -49,242 +49,268 @@
       email: "panovfm@student.bmstu.ru",
     ),
   ),
-  index-terms: (
-    "Generative AI",
-    "Trustworthy AI",
-    "Cognitive Engineering",
-    "Human-Computer Interaction",
-    "Functional Decomposition",
-    "IDEF0",
-    "Code Generation",
-    "Human-in-the-Loop",
-  ),
+  index-terms: ("Generative AI", "Trustworthy AI", "Functional Decomposition", "IDEF0", "Code Synthesis", "Two-Agent Verification", "Human-in-the-Loop", "Pyodide"),
   bibliography: bibliography("refs.bib"),
 )
 
-#set text(font: ("TeX Gyre Termes", "Liberation Serif"))
-#show raw.where(block: true): set text(size: 7.5pt)
+#set text(font: "Libertinus Serif", lang: "en")
+#set math.equation(numbering: "(1)")
+#show raw.where(block: true): set text(font: "DejaVu Sans Mono", size: 7pt)
+#show table.cell: set text(size: 7pt)
 
 = Introduction
 
-Large Language Models (LLMs) generate single functions and boilerplate code quickly @chen2021evaluating @austin2021program @li2022competition. However, studies show that developers spend significant time reading, checking, and fixing AI-generated code @vaithilingam2022expectation @barke2023grounded. Production software needs explicit structure, exact interfaces, and valid links between functions @parnas1972criteria.
+Large language models (LLMs) have been effective at solving isolated algorithmic tasks and generating individual functions @chen2021evaluating, @austin2021program, @li2022competition. Empirical studies of developers working with AI assistants show that engineers spend a substantial share of their time reading, auditing, and correcting generated code in multi-module systems @vaithilingam2022expectation, @barke2023grounded. Reliable software requires strict modularity, explicit interfaces, and consistent composition of subroutines @parnas1972criteria.
 
-When a user describes a multi-step program in one text prompt, the model often misses details @sweller1988cognitive. The model renames arguments between calls, mismatches return values, or adds hidden dependencies @gou2024critic. This error occurs because an LLM predicts text one token at a time @vaswani2017attention, while a program has a tree structure.
+A single monolithic prompt for a complex program increases cognitive and contextual load @sweller1988cognitive. An autoregressive model generates text linearly, token by token @vaswani2017attention, whereas software architecture is hierarchical. As the number of modules grows, the model tends to omit subfunctions, insert stubs, rename arguments, and violate call contracts @gou2024critic. Self-review is another source of error. When one model generates and critiques code in the same conversation, the preceding context can make its own errors harder to detect @madaan2023selfrefine, @olausson2024selfrepair, motivating the separation of generation from independent audit @zheng2023judging, @chen2023codet.
 
-Code checking is another hard task @olausson2024selfrepair. If one model generates and checks code in the same chat, it often misses its own errors @madaan2023selfrefine. Engineering workflows separate code generation from independent checking @zheng2023judging @chen2023codet @gou2024critic.
+We use IDEF0 functional modeling @ross1977structured, @nist1993idef0, @ieee1998idef0 as a formal intermediary between the engineer and the LLM. IDEF0 Studio is a cross-platform application built with React, TypeScript, and Tauri. It combines a visual diagram editor with Ramus `.rsf` import, an eight-rule linter, a two-agent Python generation and verification pipeline, a built-in AST analyzer, and an isolated Pyodide execution sandbox.
 
-To solve these problems, we use IDEF0 software decomposition @nist1993idef0 @ieee1998idef0 @ross1977structured to guide LLMs step by step. We built IDEF0 Studio, a web and desktop (Tauri) editor in React and TypeScript. Engineers draw software diagrams in the editor or import `.rsf` models.
+The main contributions are:
 
-This paper makes four contributions:
-+ *ICOM program structure:* converts IDEF0 diagrams into a bottom-up generation order.
-+ *Two-agent verification:* runs separate Generator and Verifier agents with a rule-based filter and a three-pass repair loop.
-+ *IDEF0 Studio editor:* runs live diagram checks, imports `.rsf` models, and generates Python functions step by step.
-+ *Empirical evaluation:* tests 16 IDEF0 models offline (158 blocks, 481 unit tests) and evaluates live Python generation across all 16 models (158 blocks), measuring first-pass rate, repair gain, `ast.parse` validity, and qualitative differences from multi-agent tools @hong2024metagpt @qian2024chatdev.
++ Formal mapping of IDEF0 to Python interfaces: ICOM flows and the decomposition tree define a strict bottom-up generation order and pure-function contracts.
++ Two-agent verification with AST checking: the pipeline separates the Generator Agent, the deterministic Pyodide AST filter, and the isolated Verifier Agent, which receives no generator chat history, with a repair limit of $K_max = 3$.
++ An integrated IDEF0 Studio environment: interactive topology checking, an eight-rule linter, `.rsf` import, SVG/PNG/ZIP export, and a sandbox for functions and `main.py`.
++ Experimental evaluation: a run on 16 IDEF0 models (55 diagrams, 158 blocks), analysis of ICOM annotation completeness, and comparison with monolithic Zero-Shot and Chain-of-Thought prompting on five software systems (73 blocks).
 
-= Software Decomposition with IDEF0
+= Related Work
 
-Visual diagrams reduce mental load because they split large systems into small parts @sweller1988cognitive. The IDEF0 standard @marca1988sadt @nist1993idef0 defines each block with four arrow types (ICOM):
-- *Inputs (I)*: data or arguments that enter from the left and change inside the function.
-- *Controls (C)*: rules, settings, or flags that enter from the top and guide execution.
-- *Outputs (O)*: return values or results that leave from the right.
-- *Mechanisms (M)*: external libraries, engines, or helper functions that enter from the bottom.
+LLM-based program synthesis has progressed from generating individual functions from text descriptions @chen2021evaluating, @austin2021program, @li2022competition to structured Zero-Shot and Chain-of-Thought (CoT) strategies @brown2020language, @wei2022chain. Although these methods improve local logic, informal text prompts do not enforce subsystem boundaries, and interface consistency deteriorates as programs grow.
 
-Each IDEF0 block is written as a tuple:
-$ A_i = (N_i, I_i, C_i, O_i, M_i, D_i) $
+Iterative self-correction methods address generation errors. Self-Refine @madaan2023selfrefine and Reflexion @shinn2023reflexion rely on verbal feedback from the model, CRITIC @gou2024critic uses external verification tools, and CodeT @chen2023codet selects candidates with generated tests. Self-repair has limited effectiveness without an independent feedback signal @olausson2024selfrepair, while a separate LLM-as-a-Judge role reduces audit bias @zheng2023judging.
 
-Here $N_i$ is the function name, $I_i, C_i, O_i, M_i$ are sets of named data arrows, and $D_i$ is the child diagram (empty for a leaf block; otherwise a directed graph that can include branches, merges, and feedback loops).
+At the system level, MetaGPT @hong2024metagpt and ChatDev @qian2024chatdev organize development through natural-language dialogues among agents with assigned roles. Their textual specifications are difficult to validate formally and visually before generation. IDEF0 Studio applies modular decomposition @parnas1972criteria and reduces cognitive load @sweller1988cognitive through strict graphical notation @ieee1998idef0, @marca1988sadt. The engineer specifies architecture and flow contracts, and the LLM generates local functions subject to AST parsing and an independent audit.
 
-Parent and child diagrams must match at the borders @ieee1998idef0: every arrow entering or leaving a child diagram $D_i$ must correspond to an arrow in $I_i union C_i union O_i union M_i$ on its parent block $A_i$. This rule ensures that every child function clearly lists its inputs, settings, outputs, and libraries, preventing hidden global variables and missing arguments across levels @parnas1972criteria.
+= Formal Model of IDEF0 Decomposition
 
-= Editor Design and Code Generation
+In IDEF0 @nist1993idef0, @ieee1998idef0, @marca1988sadt, each face of a functional block has a defined flow role (ICOM). Inputs ($I$, left) are the data transformed by the function. Controls ($C$, top) are rules, parameters, and constraints. Outputs ($O$, right) are returned results. Mechanisms ($M$, bottom) are resources, libraries, and implementers. A block $A_i$ is defined as
 
-IDEF0 Studio links a visual diagram canvas with a live diagram checker, a tree builder, and an LLM code generator (with optional `.rsf` model import).
+$ A_i = (N_i, I_i, C_i, O_i, M_i, D_i), $
+
+where $N_i$ is the function name, $I_i$, $C_i$, $O_i$, and $M_i$ are sets of named arrows, and $D_i$ is the child decomposition diagram ($D_i = emptyset$ for a leaf block, otherwise a directed graph of child blocks supporting branches, merges, and feedback loops).
+
+Boundary conservation @ieee1998idef0 requires the external ports of child diagram $D_i$ to correspond to the arrows $I_i union C_i union O_i union M_i$ of parent block $A_i$, except for explicitly marked tunneled arrows ( ) @nist1993idef0. This provides encapsulation and explicit dependency passing without hidden global state @parnas1972criteria. The arguments of function $A_i$ are
+
+$ upright("Params")(A_i) = I_i union C_i union M_i, $
+
+and its return value corresponds to $O_i$. The decomposition tree $T$ rooted at $A_0$ is traversed bottom-up in post-order so that every called subroutine has already been generated and checked:
+
+$ sigma(A_i) = [sigma(A_(i,1)), sigma(A_(i,2)), dots, sigma(A_(i,k)), A_i]. $
+
+= IDEF0 Studio Architecture and Two-Agent Pipeline
+
+== Visual Editor, Import, and Eight-Rule Linter
+
+IDEF0 Studio runs on the web and desktop using React, TypeScript, and Tauri. It supports native OS file dialogs and diagram export to SVG, PNG, and ZIP. Figures 1 and 2 show the workspace with the A-0 context diagram and A0 decomposition.
+
+#figure(image("images/01_context_diagram.png", width: 100%), caption: [A-0 context diagram in IDEF0 Studio])
+
+#figure(image("images/02_decomposition_diagram.png", width: 100%), caption: [A0 decomposition diagram with ICOM arrows and the inspector])
+
+Model quality is checked at three levels:
+
++ Interactive topology validation: magnetic snapping prevents invalid ICOM connections, including input into the right face, output from the left, top, or bottom face, and direct boundary-to-boundary arrows. The orthogonal router avoids block interiors, rounds corners with arcs, and keeps branch and merge nodes synchronized during edits.
++ Ramus `.rsf` import: the parser restores the hierarchy, blocks, flows, tunneling, and geometry from XML coordinate tables or the legacy `F_VISUAL_DATA` field.
++ Modular linter (`LinterRegistry`): the editor checks diagrams against eight rules of RD IDEF0–2000 / FIPS 183 (Table I) in real time and displays diagnostics in the tree, status bar, and diagnostics panel.
 
 #figure(
-  image("images/01_context_diagram.png", width: 100%),
-  caption: [Context diagram A-0 in IDEF0 Studio],
-) <fig:context_en>
+  table(
+    columns: (0.9fr, 0.9fr, 0.9fr, 2fr),
+    inset: 2pt, stroke: (x: none, y: 0.35pt),
+    table.header([Rule], [Category], [Severity], [Invariant]),
+    [FR-LINT-01], [Syntax], [Warn./Error], [3–6 blocks per decomposition; sizes and A4 page],
+    [FR-LINT-02], [Semantics], [Warning], [Control ($C$) and output ($O$) are present],
+    [FR-LINT-03], [Geometry], [Error], [Orthogonality, ports on faces, and A4 bounds],
+    [FR-LINT-04], [Semantics], [Warning], [Boundary flow balance accounting for tunneling ( )],
+    [FR-LINT-05], [Geometry], [Error], [No overlap between segments and block bodies],
+    [FR-LINT-06], [Semantics], [Error], [Connectivity: no dangling or through arrows],
+    [FR-LINT-07], [Geometry], [Warning], [Arrows do not overlap labels],
+    [FR-LINT-08], [Semantics], [Warning], [Required arrow label, possibly inherited from the trunk],
+  ),
+  caption: [Built-in static lint rules in IDEF0 Studio],
+)
 
-#figure(
-  image("images/02_decomposition_diagram.png", width: 100%),
-  caption: [Decomposition diagram A0 with orthogonal arrows and junctions],
-) <fig:decomp_en>
+== Two-Agent Generation and Verification Pipeline
 
-As shown in @fig:context_en and @fig:decomp_en, the user sees the diagram tree, arrow properties, and live error checks in one window. Before code generation starts, the editor runs four structural rules on the diagrams:
-- *Block Count Limit:* warns if one diagram contains more than six blocks, keeping complexity low.
-- *Arrow Labels:* flags arrows that have no text label.
-- *Attached Flows:* flags arrows whose start or end is not connected to a block or border.
-- *Boundary Balance:* checks that all external ports on a child diagram match the parent block's ICOM arrows.
+The code generation and verification pipeline (Fig. 3) separates generation, formal AST checking, and semantic audit into three independent stages. Algorithm 1 specifies their interaction.
 
-== Bottom-Up Generation Order
-To avoid undefined function calls, the editor generates and checks child functions before their parent function. It walks the diagram tree $T$ from root $A_0$ in post-order:
-$ sigma(A_i) = [sigma(A_(i,1)), sigma(A_(i,2)), ..., sigma(A_(i,k)), A_i] $
+#figure(image("images/03_pipeline_en.svg", width: 100%), caption: [Two-agent generation, AST checking, and verification pipeline])
 
-When a block has optional controls or feedback arrows, the prompt tells the LLM to use safe default values. This keeps the main entry function runnable without extra setup.
+#block(breakable: false)[
+  *Algorithm 1. Two-Agent IDEF0 Generation and Verification*
 
-== Contract-Based Prompts
-Instead of one giant prompt, the editor runs one continuous chat session. First, it sends a short overview of the whole program. Then, for each block in $sigma$, it sends a focused prompt with:
-+ The function name and what the block must do.
-+ The exact input arguments:
-$ "Params"(A_i) = I_i union C_i union M_i $
-+ The expected return values from $O_i$.
-+ The exact names of child functions that the block must call.
+  Input: tree $T$, models $M_"gen"$ and $M_"ver"$, limit $K_max = 3$. \
+  Output: `main.py` and block statuses `{verified, warning}`.
 
-To keep functions clean and self-contained, library imports stay inside each function body. The Generator Agent is initialized with a fixed system prompt and receives a structured user prompt for each block (translated to English from the codebase):
+  + Build the post-order sequence $sigma(A_0)$ and ICOM contracts.
+  + Initialize history $H$ with the system prompt and plan.
+  + For each block $A_i$ in $sigma(A_0)$:
+  + $c_i <- M_"gen"(H, "Prompt"(A_i))$; update $H$.
+  + For $k$ from 0 through $K_max$:
+  + $R_"ast" <- "PyodideASTCheck"(c_i, A_i)$.
+  + If $R_"ast" = emptyset$:
+  + $("verdict", R_"ver") <- M_"ver"("IsolatedPrompt"(c_i, A_i))$.
+  + If the verdict is `PASS`, mark the block `verified` and exit the repair loop.
+  + $R_i <- R_"ast"$ if nonempty, otherwise $R_"ver"$.
+  + If $k < K_max$: $c_i <- M_"gen"(H, "Repair"(A_i, R_i))$.
+  + If the block remains unverified, mark it `warning` with $R_i$.
+  + Assemble `main.py` and run the final `ast.parse(main.py)`.
+]
+
+a) Generator Agent ($M_"gen"$): It works in a single continuous conversation (temperature = 0.2), with automatic retries under API rate limiting and a configurable timeout. It receives the program plan in order $sigma(A_0)$ before synthesis, then receives each block prompt in sequence. Imports stay inside function bodies, and controls can have safe defaults:
 
 ```text
-[Generator System Prompt]
+[Generator Agent system prompt]
 You are a lead Python functional programming engineer.
-We build a complete working application in one continuous dialog.
 Implement exactly one pure function per step:
-1. Use snake_case names; place all imports INSIDE the function body.
-2. Start with `def <fn_name>(...):` and end with `return ...`.
-3. Use standard Python types; provide safe defaults for controls.
-4. No classes, global variables, side effects, or IDEF0/ICOM terms.
-5. Call previously defined child functions with matching types.
-6. Return ONLY valid Python code with no extra prose.
-
-[Block User Prompt]
-Step <i> of <N>: Implement `def <fn_name>(...):`. Purpose: <name>.
-Inputs: <I_i, C_i, M_i> | Expected return: <O_i>
-Child functions to call and pipe: <child_1, child_2, ...>
+1. Use snake_case names; keep all imports inside the function body.
+2. Start with def <name>(...): and end with return ...
+3. Use standard Python types and safe defaults for controls.
+4. Do not use classes, global, side effects, or IDEF0/ICOM terms.
+5. Call child functions with compatible types and return only code.
+[Block A_i prompt] Step <i>/<N>: def <fn_name>(...): | Task: <name>
+Parameters: <I_i, C_i, M_i> | Return: <O_i> | Children: <children>
 ```
 
-= Two-Agent Verification
+b) Deterministic structural and AST filter: After Markdown is stripped, IDEF0 Studio checks code fragment $c_i$ with `ast.parse` and AST traversal in a Pyodide Web Worker (CPython in WebAssembly). It checks each block and the final `main.py` for syntax (with the line and column of a `SyntaxError`), absence of `ast.ClassDef` and `ast.Global`, a top-level `ast.FunctionDef` with the required name, an `ast.Return` in the function body excluding nested functions and lambdas, and `ast.Call` nodes for all required child functions. The CLI benchmark uses a structural checker for comparable constraints and validates the assembled `main.py` using standard `python3` and `ast.parse`.
 
-A single LLM often ignores a control input $C_i$, returns the wrong tuple $O_i$, or adds global state @gou2024critic @olausson2024selfrepair. IDEF0 Studio prevents these errors by separating generation and checking into two agents: a *Generator Agent* and a *Verifier Agent*.
-
-#figure(
-  image("images/03_pipeline_en.svg", width: 100%),
-  caption: [Two-agent code generation and verification workflow],
-) <fig:pipeline_en>
-
-== Two-Stage Checking
-As shown in @fig:pipeline_en, the Generator Agent ($M_"gen"$) writes a candidate function $c_i$ for block $A_i$ inside a continuous chat session. Next, two gates check the code:
-
-+ *Structural Filter:* checks that the code has a function definition, a return statement, and calls to all child functions. It blocks global variables, wrapper classes, and leftover IDEF0 terms.
-+ *Verifier Agent ($M_"ver"$):* after generation, a separate agent is invoked *without any chat history* and with a *different system prompt* (`temperature = 0.0`). It receives only the candidate code $c_i$, the ICOM specification $(I_i, C_i, O_i, M_i)$, and the child function names. Because the two agents do not share chat history, the verifier avoids confirmation bias @zheng2023judging @shinn2023reflexion:
+c) Isolated Verifier Agent ($M_"ver"$): Code that passes the AST filter is audited at temperature = 0.0, with a separate system prompt and no generator chat history. The architecture supports a separate model and API gateway for cross-model verification:
 
 ```text
-[Verifier System Prompt]
-You are an independent Python code auditor. You have NOT seen the
-generation history. Check the function strictly against the spec:
-1) all input, control, and mechanism args are used (or have defaults);
-2) the return value matches expected outputs;
-3) all listed child functions are called in the body;
-4) no global variables or hidden side effects.
-Reply STRICTLY in JSON: {"verdict": "PASS" | "FAIL", "issues": [...]}.
-
-[Verifier User Prompt]
-Function: <fn_name> (task: "<name>")
-Inputs: <I_i> | Controls: <C_i> | Mechanisms: <M_i>
-Expected outputs: <O_i> | Child functions: <children>
-Code to verify: ```python <c_i> ```
+[Verifier Agent system prompt]
+You are an independent Python auditor with no generation history. Check:
+1) Every I, C, and M parameter is used or has a default.
+2) The return value matches the expected O outputs.
+3) The body calls all specified child functions.
+4) There is no global state or hidden side effect.
+Return strictly JSON: {"verdict": "PASS" | "FAIL", "issues": [...]}.
 ```
 
-== Verification Rules
-The verifier checks four rules and returns `passed` (`true` or `false`) along with a list of errors $R_i$:
-- *Full ICOM Match:* the code uses every argument in $I_i union C_i union M_i$ and returns the exact outputs in $O_i$.
-- *Child Calls:* non-leaf blocks ($D_i != emptyset$) call all child functions instead of using fake stubs.
-- *No Side Effects:* the function stays pure and does not modify global state.
-- *Safe Edge Cases:* the code handles default control values, empty inputs, and zero division safely.
+When the AST filter or $M_"ver"$ rejects code, findings $R_i$ are returned to the $M_"gen"$ conversation for up to $K_max = 3$ repair iterations @madaan2023selfrefine. Blocks that remain unresolved after three attempts receive a `warning` marker with a tooltip identifying the AST or LLM check, directing the engineer to the affected blocks.
 
-== Three-Pass Repair Loop
-If the structural filter or verifier rejects $c_i$, the editor asks $M_"gen"$ to fix only the errors listed in $R_i$. This loop runs at most $K_"max" = 3$ times @madaan2023selfrefine. If errors remain after three tries, the editor marks the block with a warning so the engineer can check the diagram or fix arrow labels. Every module passes both checks before parent blocks call it.
+== Isolated Python Execution Sandbox
 
-== Example: Handwritten Solution OCR Program
-Consider the "Handwritten Solution Recognition" program. The top block `A-0` takes "Photo or scan of handwritten text" as Input and produces "Digital text and solution grade" as Output, using "Text and data analysis algorithms" as Control and "OCR model and task database" as Mechanism. Diagram `A0` splits this into five steps (`A1`--`A5`), summarized in @tab:case_en.
+IDEF0 Studio includes a Pyodide-based `PythonRunPanel` for testing generated code in two modes:
 
-#figure(
-  table(
-    columns: (0.45fr, 1.15fr, 1.35fr, 0.95fr),
-    inset: 4pt,
-    stroke: (x, y) => if y == 0 { (top: 0.8pt, bottom: 0.8pt) } else if y == 6 { (bottom: 0.8pt) } else { none },
-    align: (center, left, left, left),
-    [*Block*], [*Function Role*], [*Inputs / Controls ($I, C$)*], [*Outputs ($O$)*],
-    [`A1`], [Image Capture], [Raw photo or scan], [Normalized image],
-    [`A2`], [Preprocessing], [Normalized image, noise filter], [Clean binary image],
-    [`A3`], [Text Recognition], [Clean image, OCR model], [Extracted text],
-    [`A4`], [Reference Check], [Extracted text, task database], [Comparison score],
-    [`A5`], [Grade Assignment], [Comparison score, grading rules], [Final digital grade],
-    [`A0`], [Root Coordinator], [Calls `A1`--`A5` in sequence], [Text and grade],
-  ),
-  caption: [ICOM Contract Mapping for the Handwritten Solution OCR Program],
-) <tab:case_en>
++ Run an individual block: the user provides positional or named arguments as JSON. The editor assembles the transitive closure of the block's child functions and displays the result, stdout, and stderr.
++ Run `main.py`: supports interactive `input()` using WebAssembly JSPI (`WebAssembly.Suspending/promising`), or predefined stdin in browsers without JSPI.
 
-The editor generates leaf functions `A1`--`A5` first, and then creates the parent function `A0` that calls all five verified functions with exact ICOM arguments.
+Generated code runs in a two-layer sandbox. A hidden `<iframe sandbox="allow-scripts">` without `allow-same-origin` prevents access to editor storage and Tauri IPC. A strict CSP (`default-src 'none'`) restricts the frame, which launches a Pyodide Blob Web Worker and communicates over `MessageChannel`. The execution limit is 20 seconds, paused while waiting for user input, with a 16 KB output cap.
 
-= Evaluation
+== Illustrative Example: Handwritten Solution Recognition
 
-== Experimental Setup
-We ran our tests using the `korolev-k5` model hosted on the BMSTU AI assistant platform @korolev2025bmstu. The Generator Agent ran in a continuous chat with diagram context, and the Verifier Agent ran in an isolated session with no generator history.
-
-== Corpus and Live Generation Results
-The full repository corpus contains 16 IDEF0 models (2 native studio models and 14 models imported from `.rsf` archives), totaling 55 diagrams, 158 functional blocks (119 leaf, 39 composite), and 474 bound ICOM ports (mean 3.00 per block). Offline structural harness checks (`--dry-run`) and the 481-test unit suite pass 100.0% across all 16 models.
-
-In the live benchmark (`K_max = 3`), all 16 models in the corpus (55 diagrams, 158 blocks) completed successfully. As detailed in @tab:live, all 16 assembled `main.py` modules (100.0%) passed Python `ast.parse` syntax validation. Across 158 blocks, 96 (60.8%) passed both checks on the first attempt, while the bounded repair loop fixed another 48 blocks (30.4%) using 113 total repair iterations (mean 0.72 repairs/block), reaching 91.1% (144/158) verified blocks. The remaining 14 blocks (8.9%) across 6 models exceeded $K_"max" = 3$ and were flagged with a `warning` for manual inspection.
+Consider the handwritten solution recognition model (`handwritten-solution-ocr.json`, Table II). The pipeline first generates and checks leaf functions A1–A5, then generates the A0 coordinator, which connects them through consistent ICOM flows.
 
 #figure(
   table(
-    columns: (1.55fr, 0.4fr, 0.55fr, 0.65fr, 0.5fr, 0.4fr),
-    inset: 3.5pt,
-    stroke: (x, y) => if y == 0 { (top: 0.8pt, bottom: 0.8pt) } else if y == 17 { (bottom: 0.8pt) } else { none },
-    align: (left, center, center, center, center, center),
-    [*Model File*], [*Diag.*], [*1st-Pass*], [*Verified*], [*Rep./Blk*], [*AST*],
-    [`example-model.json`], [2], [2 / 5], [5 / 5 (100%)], [1.00], [OK],
-    [`fibonacci-matrix-model.json`], [3], [5 / 7], [7 / 7 (100%)], [0.57], [OK],
-    [`automated-bug-fix-pipeline.json`], [2], [7 / 7], [7 / 7 (100%)], [0.00], [OK],
-    [`cinema-trip-planner.json`], [4], [6 / 13], [11 / 13 (85%)], [1.15], [OK],
-    [`classroom-schedule-optimizer.json`], [2], [4 / 6], [6 / 6 (100%)], [0.50], [OK],
-    [`exam-proctoring-monitor.json`], [2], [5 / 5], [5 / 5 (100%)], [0.00], [OK],
-    [`fibonacci-matrix-variant-a.json`], [6], [12 / 17], [16 / 17 (94%)], [0.53], [OK],
-    [`fibonacci-matrix-variant-b.json`], [3], [2 / 7], [4 / 7 (57%)], [2.00], [OK],
-    [`handwritten-solution-ocr.json`], [2], [3 / 6], [6 / 6 (100%)], [0.50], [OK],
-    [`learning-recommender.json`], [2], [4 / 5], [5 / 5 (100%)], [0.20], [OK],
-    [`ml-production-analytics.json`], [3], [8 / 10], [10 / 10 (100%)], [0.30], [OK],
-    [`plane-points-bisector.json`], [3], [2 / 8], [5 / 8 (63%)], [1.63], [OK],
-    [`program-error-fixer.json`], [6], [14 / 16], [16 / 16 (100%)], [0.13], [OK],
-    [`schedule-management-system.json`], [10], [20 / 32], [32 / 32 (100%)], [0.53], [OK],
-    [`triangle-radii-optimizer.json`], [3], [2 / 9], [5 / 9 (56%)], [1.89], [OK],
-    [`weekly-grocery-planner.json`], [2], [0 / 5], [4 / 5 (80%)], [1.40], [OK],
-    [*Total Live (16 / 16)*], [*55*], [*96 / 158*], [*144 / 158 (91.1%)*], [*0.72*], [*16/16*],
+    columns: (0.45fr, 1.25fr, 1fr, 1.15fr, 1fr),
+    inset: 2pt, stroke: (x: none, y: 0.35pt),
+    table.header([Code], [Block], [Inputs ($I$)], [Control ($C$) / Mechanism ($M$)], [Outputs ($O$)]),
+    [A1], [Image capture], [Photo or text scan], [$C$: analysis algorithms], [Image],
+    [A2], [Preprocessing (denoising)], [Image], [$C$: analysis algorithms], [Denoised image],
+    [A3], [Text recognition], [Denoised image], [$C$: algorithms; $M$: OCR, problem database], [Recognized text],
+    [A4], [Compare with reference answers], [Recognized text], [$C$: algorithms; $M$: OCR, problem database], [Text and score],
+    [A5], [Prepare scored report], [Text and score], [$C$: analysis algorithms], [Digital text and score],
+    [A0], [Recognize handwritten solutions], [Photo or text scan], [Calls A1–A5; A0-level $C$ and $M$], [Digital text and score],
   ),
-  caption: [Live Python Generation, Independent Verification, and `ast.parse` Results (`korolev-k5`)],
-) <tab:live>
+  caption: [ICOM contracts for handwritten-solution-ocr],
+)
 
-== Effect of Independent Verification and Repair
-The live results directly show the value of separating generation and checking: without the Verifier Agent and repair loop, only 60.8% (96/158) of functions satisfied all ICOM and structural rules on the first pass. Bounded iterative repair recovered +30.4% (48/158) of blocks, while cleanly isolating the 14 hardest blocks (8.9%) for human review rather than silently shipping broken interfaces.
+= Experimental Evaluation
 
-== Comparison with Monolithic Prompting Baselines
-We further compared our IDEF0-guided workflow against Monolithic Zero-Shot @brown2020language and Monolithic Few-Shot Chain-of-Thought (CoT) @wei2022chain prompting on 5 deterministic mathematical and scheduling programs (73 blocks total) using `korolev-k5`. As summarized in @tab:compare, while all methods produced syntactically valid Python (`ast.parse` 5/5), monolithic Zero-Shot and CoT implemented only 76.7% (56/73) and 84.9% (62/73) of required non-stub functions, compared to *93.2% (68/73)* for IDEF0-guided synthesis. On the largest 32-block system (`schedule-management-system`), IDEF0 achieved 100.0% (32/32) completeness versus 71.9% (23/32) for Zero-Shot and 75.0% (24/32) for CoT.
+== Experimental Conditions and Model Corpus
+
+The experiments used `korolev-k5` on the Bauman Moscow State Technical University AI Assistant platform @korolev2025bmstu (temperature = 0.2 for $M_"gen"$ and 0.0 for isolated $M_"ver"$, $K_max = 3$, syntax validation via `python3 ast.parse`).
+
+The corpus comprises 16 IDEF0 models: two built-in reference examples and 14 applied or instructional models imported from Ramus `.rsf`. These cover matrix and geometric algorithms, machine learning, computer vision, Git automation, and scheduling. The fixed experimental snapshot contains 55 diagrams, 158 blocks (119 leaves and 39 composites), and 474 ICOM ports (3.00 per block). The offline benchmark (`--dry-run`) and 481 unit tests confirmed 100.0% assembly and satisfaction of structural invariants.
+
+== Live Generation Results and Effect of Repair
+
+Table III shows the live run on all 16 models. All 16 assembled `main.py` files (100.0%) passed `ast.parse`. On the first attempt, 96/158 blocks (60.8%) passed. Repair recovered 48 more blocks (+30.4 percentage points) over 113 iterations (0.72 per block), bringing independent verification to 91.1% (144/158). The remaining 14 blocks (8.9%) across six models were marked `warning` for engineer review.
 
 #figure(
   table(
-    columns: (1.7fr, 0.7fr, 0.85fr, 0.85fr),
-    inset: 4pt,
-    stroke: (x, y) => if y == 0 { (top: 0.8pt, bottom: 0.8pt) } else if y == 3 { (bottom: 0.8pt) } else { none },
-    align: (left, center, center, center),
-    [*Method*], [*AST Valid*], [*All 73 Blocks*], [*32-Block System*],
-    [Monolithic Zero-Shot], [5 / 5], [56 / 73 (76.7%)], [23 / 32 (71.9%)],
-    [Monolithic Few-Shot CoT], [5 / 5], [62 / 73 (84.9%)], [24 / 32 (75.0%)],
-    [*IDEF0-Guided Two-Agent*], [*5 / 5*], [*68 / 73 (93.2%)*], [*32 / 32 (100.0%)*],
+    columns: (2.6fr, 0.45fr, 0.65fr, 1.05fr, 0.5fr, 0.45fr),
+    inset: 2pt, stroke: (x: none, y: 0.35pt),
+    table.header([Model (.json)], [Diag.], [First pass], [Verified], [Repairs], [AST]),
+    [example-model], [2], [2/5], [5/5 (100%)], [1.00], [OK],
+    [fibonacci-matrix-model], [3], [5/7], [7/7 (100%)], [0.57], [OK],
+    [automated-bug-fix-pipeline], [2], [7/7], [7/7 (100%)], [0.00], [OK],
+    [cinema-trip-planner\*], [4], [6/13], [11/13 (85%)], [1.15], [OK],
+    [classroom-schedule-optimizer], [2], [4/6], [6/6 (100%)], [0.50], [OK],
+    [exam-proctoring-monitor], [2], [5/5], [5/5 (100%)], [0.00], [OK],
+    [fibonacci-matrix-variant-a], [6], [12/17], [16/17 (94%)], [0.53], [OK],
+    [fibonacci-matrix-variant-b\*], [3], [2/7], [4/7 (57%)], [2.00], [OK],
+    [handwritten-solution-ocr], [2], [3/6], [6/6 (100%)], [0.50], [OK],
+    [learning-recommender], [2], [4/5], [5/5 (100%)], [0.20], [OK],
+    [ml-production-analytics], [3], [8/10], [10/10 (100%)], [0.30], [OK],
+    [plane-points-bisector\*], [3], [2/8], [5/8 (63%)], [1.63], [OK],
+    [program-error-fixer], [6], [14/16], [16/16 (100%)], [0.13], [OK],
+    [schedule-management-system], [10], [20/32], [32/32 (100%)], [0.53], [OK],
+    [triangle-radii-optimizer\*], [3], [2/9], [5/9 (56%)], [1.89], [OK],
+    [weekly-grocery-planner\*], [2], [0/5], [4/5 (80%)], [1.40], [OK],
+    [Total (16/16)], [55], [96/158], [144/158 (91.1%)], [0.72], [16/16],
   ),
-  caption: [Comparison Against Monolithic Prompting Baselines on 5 Programs (`korolev-k5`)],
-) <tab:compare>
+  caption: [Live generation and verification results (korolev-k5; asterisk marks models with incomplete flows in the experimental snapshot)],
+)
 
-== Comparison with Related Tools
-Multi-agent tools like MetaGPT @hong2024metagpt and ChatDev @qian2024chatdev rely on free-form chat between AI roles. In contrast, IDEF0 Studio binds every prompt to clear ICOM diagram interfaces, which prevents interface drift across deep trees. Also, unlike single-chat self-repair @olausson2024selfrepair @madaan2023selfrefine, an isolated verifier avoids blind spots and gives engineers clear diagnostic notes @vaithilingam2022expectation @barke2023grounded.
+== Effect of ICOM Annotation Completeness
 
-= Human-in-the-Loop and Limitations
+Analysis of the 14 warnings showed a clear association with diagram completeness (Table IV). Five imported `.rsf` models, marked with an asterisk, had incomplete or unlabeled inter-block flows in the experimental snapshot (42 blocks) and accounted for 92.9% (13/14) of warnings and 58.4% (66/113) of repair attempts. On the 11 fully annotated models (40 diagrams, 116 blocks), 99.1% (115/116) passed verification and repair costs were 3.8 times lower (0.41 versus 1.57 iterations per block). The 31.0% warning rate on incomplete diagrams indicates that the isolated verifier rejects underspecified contracts. The current IDEF0 Studio catalog subsequently completed those ICOM flows (56 diagrams, 163 blocks).
 
-In standard AI coding tools, developers must read long code diffs to spot design errors @vaithilingam2022expectation @barke2023grounded. In IDEF0 Studio, the visual diagram connects the engineer and the AI. Live diagram checks catch missing labels, unattached arrows, and border mismatches before code generation starts. The engineer controls the high-level design, the generator writes small functions, and the verifier checks each contract.
+#figure(
+  table(
+    columns: (1.9fr, 0.5fr, 1fr, 1.05fr, 0.55fr),
+    inset: 2pt, stroke: (x: none, y: 0.35pt),
+    table.header([Model group], [Blocks], [First pass], [Verified], [Rep./block]),
+    [Fully annotated (11 models)], [116], [84 (72.4%)], [115 (99.1%)], [0.41],
+    [Incomplete flows (5 models)], [42], [12 (28.6%)], [29 (69.0%)], [1.57],
+    [Full corpus (16 models)], [158], [96 (60.8%)], [144 (91.1%)], [0.72],
+  ),
+  caption: [Verification and repairs by ICOM annotation completeness],
+)
 
-== Limitations
-The approach has practical limits:
-- *Diagram Label Quality:* unclear arrow names reduce generation and verification accuracy.
-- *Extra Time and Tokens:* running a separate verifier (and up to three repair passes) takes more time and tokens than single-pass generation.
-- *Basic Static Rules:* the structural filter checks text patterns and `ast.parse` syntax rather than full static type proofs or runtime unit tests.
+== Comparison with Monolithic Approaches
+
+On five software models (73 blocks), the IDEF0 approach was compared with monolithic Zero-Shot (M-ZS) @brown2020language and monolithic Chain-of-Thought (M-CoT) @wei2022chain using `korolev-k5` at temperature = 0.2. The monolithic prompts received the complete list of required functions and their ICOM descriptions in a single request. For M-ZS and M-CoT, a function counted if its body was nonempty, had a `return`, and contained no `pass`, `NotImplementedError`, or `TODO` stub. IDEF0 was evaluated against full independent contract verification. For `triangle-radii-optimizer`, a separate IDEF0 session yielded 8/9 verified blocks, within the run-to-run variability at temperature = 0.2.
+
+#figure(
+  table(
+    columns: (2.4fr, 0.45fr, 0.85fr, 0.85fr, 0.85fr),
+    inset: 2pt, stroke: (x: none, y: 0.35pt),
+    table.header([Model (AST: 5/5 each)], [Blocks], [M-ZS], [M-CoT], [IDEF0]),
+    [fibonacci-matrix-model], [7], [7/7], [6/7], [7/7],
+    [fibonacci-matrix-variant-a], [17], [17/17], [17/17], [16/17],
+    [plane-points-bisector\*], [8], [8/8], [7/8], [5/8],
+    [triangle-radii-optimizer\*], [9], [1/9], [8/9], [8/9],
+    [schedule-management-system], [32], [23/32], [24/32], [32/32],
+    [Total (completeness, %)], [73], [56 (76.7%)], [62 (84.9%)], [68 (93.2%)],
+  ),
+  caption: [Comparison with monolithic approaches (korolev-k5)],
+)
+
+As Table V shows, all approaches achieved 100% syntax validity (`ast.parse` 5/5), but the monolithic approaches omitted functions even under the no-stub criterion. M-ZS implemented only 1/9 functions in `triangle-radii-optimizer` and 23/32 (71.9%) in the largest system, `schedule-management-system` (32 blocks, 10 diagrams), while M-CoT implemented 24/32 (75.0%) in that system. Two-agent IDEF0 generation reached 93.2% (68/73) overall and 100.0% (32/32) on the 32-block system. Its only deficit (5/8 on `plane-points-bisector`, marked with an asterisk) was due to the stricter semantic checks on underspecified flows.
+
+= Discussion and Threats to Validity
+
+== Human-in-the-Loop
+
+In a free-form dialogue with an AI assistant, a developer must reconstruct the architecture from hundreds of lines of code @vaithilingam2022expectation, @barke2023grounded. IDEF0 Studio uses the visual diagram as a shared contract between engineer and model:
+
++ The engineer designs the decomposition and uses the eight-rule linter to correct diagram errors before generation.
++ The Generator Agent implements local functions from ICOM contracts.
++ The Pyodide AST analyzer and the isolated verifier reduce the share of blocks requiring review from 39.2% to 8.9%, or to 0.9% on fully annotated diagrams.
++ The engineer reviews blocks marked `warning` and can run individual functions or `main.py` in the Pyodide sandbox.
+
+Compared with text-based multi-agent systems @hong2024metagpt, @qian2024chatdev, deterministic traversal of the IDEF0 graph makes the structure reproducible and prevents uncontrolled interface divergence.
+
+== Threats to Validity and Limitations
+
+- Dependence on diagram quality: incomplete flows reduced verification from 99.1% to 69.0%, making ICOM annotation completeness critical.
+- Overhead: a separate verifier call and the repair loop (0.41–0.72 iterations per block) increase execution time and API calls compared with single-pass synthesis.
+- Scope of automatic evaluation: the method measures `ast.parse` validity, AST structure, and independent ICOM audit. It does not automatically run unit-test suites (Execution Accuracy / `pass@k`) or perform static type inference (`mypy`/`pyright`). The Pyodide sandbox currently supports manual review by the engineer.
+- External validity: live evaluation used only `korolev-k5`. Generalizing to other LLM families and heterogeneous pairs ($M_"gen" != M_"ver"$) requires a separate evaluation.
 
 = Conclusion
 
-We presented IDEF0 Studio, a visual tool that uses IDEF0 functional diagrams to help LLMs generate modular Python programs. By generating functions bottom-up from ICOM interfaces and checking each block with a structural filter and an isolated Verifier Agent, the system keeps human control over software architecture. Offline checks confirm 100.0% assembly across 16 models (158 blocks, 481 unit tests), live evaluation across all 16 models (158 blocks) achieves 100.0% `ast.parse` validity (16/16 suites) and 91.1% contract verification (+30.4% over 60.8% first-pass via bounded repair), and baseline comparison on 5 programs (73 blocks) shows 93.2% completeness versus 76.7% (Zero-Shot) and 84.9% (CoT). Future work includes adding automated runtime execution tests (EEA) and multi-language backends.
+IDEF0 Studio uses functional IDEF0 diagrams to guide LLM-based synthesis of multi-module Python programs. Its eight-rule linter, bottom-up decomposition traversal, built-in Pyodide AST checking, isolated verifier with repair, and interactive execution sandbox give the engineer visibility into the program architecture. On 16 models (55 diagrams, 158 blocks), 100.0% of assembled programs passed `ast.parse`, 91.1% of blocks passed verification overall, and 99.1% passed on the 11 fully annotated models. On five software systems, IDEF0 reached 93.2% completeness compared with 76.7% for monolithic Zero-Shot and 84.9% for Chain-of-Thought. On the 32-block system, the corresponding results were 100.0%, 71.9%, and 75.0%. Future work includes automatic unit-test generation and Execution Accuracy evaluation in Pyodide, cross-model verification with different LLMs, and support for other programming languages.

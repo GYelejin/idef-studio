@@ -149,7 +149,7 @@ jobs:
       - name: Compile Research Papers and User Guide PDF
         run: |
           typst compile paper/paper_en.typ paper/paper_en.pdf
-          # Publish the supplied Russian edition from the checked-in PDF.
+          typst compile paper/paper_ru.typ paper/paper_ru.pdf
           if [ -d "wiki" ]; then bun scripts/build-wiki-pdf.ts paper/IDEF0_Studio_User_Guide_RU.pdf; fi
 
       - name: Upload Documentation PDFs
