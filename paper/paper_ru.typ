@@ -1,3 +1,4 @@
+// Previous edition. The current Russian edition is distributed as paper_ru.pdf.
 #import "@preview/charged-ieee:0.1.4": ieee
 
 #show: ieee.with(
