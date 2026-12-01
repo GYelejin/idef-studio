@@ -21,18 +21,14 @@ export function buildBlockUserPrompt(
   let prompt = `Шаг ${taskIndex + 1} из ${totalTasks}: Реализуй функцию \`def ${functionName}(...):\`.\n`;
   prompt += `Назначение: ${name}.\n\n`;
 
-  const inFlows = [...icom.inputs, ...icom.controls, ...icom.mechanisms];
-  if (inFlows.length > 0) {
-    prompt += `Входные параметры: ${inFlows.join(', ')}\n`;
-  } else {
-    prompt += `Входные параметры: нет (используй аргументы по умолчанию при необходимости)\n`;
+  const hasAnyInput = icom.inputs.length > 0 || icom.controls.length > 0 || icom.mechanisms.length > 0;
+  prompt += `Входы: ${icom.inputs.length > 0 ? icom.inputs.join(', ') : 'нет'}\n`;
+  prompt += `Управление (правила, алгоритмы, ограничения): ${icom.controls.length > 0 ? icom.controls.join(', ') : 'нет'}\n`;
+  prompt += `Механизмы (ресурсы, библиотеки, исполнители): ${icom.mechanisms.length > 0 ? icom.mechanisms.join(', ') : 'нет'}\n`;
+  if (!hasAnyInput) {
+    prompt += `(Используй аргументы по умолчанию при необходимости.)\n`;
   }
-
-  if (icom.outputs.length > 0) {
-    prompt += `Возвращаемое значение: ${icom.outputs.join(', ')}\n\n`;
-  } else {
-    prompt += `Возвращаемое значение: результат вычислений\n\n`;
-  }
+  prompt += `Ожидаемые выходы (возвращаемое значение): ${icom.outputs.length > 0 ? icom.outputs.join(', ') : 'результат вычислений'}\n\n`;
 
   if (!isLeaf && childFunctionNames && childFunctionNames.length > 0) {
     prompt += `Вызовы дочерних функций:\n`;
